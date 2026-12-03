@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的網頁入口</title>
+<style>
+  :root{
+    --paper:#f4efe4; --ink:#1d1b16; --muted:#6f685a; --line:#d8cfbd;
+    --accent:#d9480f; --accent-soft:#ffe3d3; --card:#fffdf8; --ok:#2b8a3e; --bad:#c92a2a;
+    --serif:"Noto Serif TC","Songti TC","PMingLiU",Georgia,serif;
+    --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    --mono:"Cascadia Code",Consolas,"SFMono-Regular",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
+    background-image:radial-gradient(#0000000d 1px,transparent 1px);background-size:18px 18px}
+  .wrap{max-width:1080px;margin:0 auto;padding:56px 24px 96px}
+  header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;
+    border-bottom:2px solid var(--ink);padding-bottom:20px}
+  .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+  h1{font-family:var(--serif);font-weight:900;font-size:clamp(40px,7vw,76px);line-height:1;margin:10px 0 0;letter-spacing:-.02em}
+  .meta{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right;line-height:1.8}
+  .meta b{color:var(--ink);font-weight:600}
+  .bar{display:flex;gap:12px;align-items:center;margin:28px 0 22px;flex-wrap:wrap}
+  .search{flex:1;min-width:220px;display:flex;align-items:center;gap:10px;background:var(--card);
+    border:1.5px solid var(--ink);border-radius:999px;padding:12px 18px;box-shadow:3px 3px 0 var(--ink)}
+  .search input{border:0;outline:0;background:transparent;font:inherit;font-size:16px;width:100%;color:var(--ink)}
+  .count{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:-6px 0 22px}
+  .chip{font:inherit;font-size:13px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);
+    border-radius:999px;padding:5px 14px;cursor:pointer;transition:background .15s}
+  .chip:hover{background:var(--accent-soft)}
+  .chip.on{background:var(--ink);color:var(--paper)}
+  .chip small{font-family:var(--mono);opacity:.6;margin-left:4px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+  .card{position:relative;background:var(--card);border:1.5px solid var(--ink);border-radius:14px;
+    padding:20px 20px 18px;cursor:pointer;text-align:left;color:inherit;
+    display:flex;flex-direction:column;gap:10px;min-height:170px;
+    transition:transform .18s ease, box-shadow .18s ease;
+    opacity:0;animation:rise .45s ease forwards}
+  .card:hover{transform:translate(-3px,-3px);box-shadow:6px 6px 0 var(--accent)}
+  .card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+  .thumb{position:relative;height:150px;margin:-20px -20px 4px;border-bottom:1.5px solid var(--ink);
+    border-radius:12px 12px 0 0;overflow:hidden;background:#fff}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb iframe{position:absolute;top:0;left:0;width:400%;height:400%;border:0;
+    transform:scale(.25);transform-origin:0 0;pointer-events:none}
+  .tag{position:absolute;top:10px;right:10px;font-size:11.5px;background:var(--accent);color:#fff;
+    border-radius:999px;padding:3px 10px;z-index:1}
+  .num{font-family:var(--mono);font-size:12px;color:var(--accent)}
+  .card h2{font-family:var(--serif);font-size:22px;line-height:1.25;margin:0}
+  .card p{margin:0;color:var(--muted);font-size:14px;line-height:1.55;flex:1}
+  .file{font-family:var(--mono);font-size:11.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;
+    display:flex;justify-content:space-between;gap:8px}
+  .file span:last-child{color:var(--ink)}
+  .actions{display:none;gap:8px}
+  body.admin .actions{display:flex}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .empty{border:1.5px dashed var(--muted);border-radius:14px;padding:32px;color:var(--muted);line-height:1.8;background:#fffdf880}
+  .empty code,.panel code{font-family:var(--mono);background:var(--accent-soft);color:var(--ink);padding:1px 6px;border-radius:4px}
+  .btn{font:inherit;font-size:13px;border:1.5px solid var(--ink);background:var(--card);border-radius:999px;
+    padding:6px 14px;cursor:pointer;color:var(--ink);text-decoration:none;white-space:nowrap}
+  .btn:hover{background:var(--accent-soft)}
+  .btn.primary{background:var(--ink);color:var(--paper)}
+  .btn.danger{border-color:var(--bad);color:var(--bad)}
+  .btn:disabled{opacity:.5;cursor:wait}
+
+  /* 管理面板 */
+  .panel{display:none;background:var(--card);border:1.5px solid var(--ink);border-radius:14px;
+    box-shadow:4px 4px 0 var(--accent);padding:20px 22px;margin-bottom:24px}
+  body.admin .panel{display:block}
+  .panel h3{font-family:var(--serif);margin:0 0 4px;font-size:20px}
+  .panel .hint{color:var(--muted);font-size:13px;line-height:1.7;margin:0 0 14px}
+  .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+  .fields label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+  .fields label.wide{grid-column:1/-1}
+  .fields input{font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1.5px solid var(--line);
+    border-radius:8px;background:#fff;color:var(--ink)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .drop{border:1.5px dashed var(--ink);border-radius:12px;padding:22px;text-align:center;color:var(--muted);
+    margin-top:14px;transition:background .15s;cursor:pointer}
+  .drop.over{background:var(--accent-soft);color:var(--ink)}
+  .status{font-family:var(--mono);font-size:12px}
+  .status.ok{color:var(--ok)} .status.bad{color:var(--bad)}
+
+  /* 預覽 / 編輯視窗 */
+  .viewer{position:fixed;inset:0;background:#1d1b16cc;display:none;padding:28px;z-index:10}
+  .viewer.open{display:flex;flex-direction:column}
+  .vbar{display:flex;align-items:center;gap:10px;background:var(--paper);border:1.5px solid var(--ink);
+    border-bottom:0;border-radius:14px 14px 0 0;padding:10px 14px}
+  .vbar strong{font-family:var(--serif);font-size:17px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .viewer iframe{flex:1;width:100%;border:1.5px solid var(--ink);border-radius:0 0 14px 14px;background:#fff}
+  .editor{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1.5px solid var(--ink);
+    border-radius:0 0 14px 14px;overflow:hidden;background:#fff}
+  .editor textarea{border:0;border-right:1.5px solid var(--ink);resize:none;outline:0;padding:16px;
+    font-family:var(--mono);font-size:13px;line-height:1.6;background:#fffdf8;color:var(--ink);tab-size:2}
+  .editor iframe{border:0;border-radius:0;width:100%;height:100%}
+  .vbar input{font-family:var(--mono);font-size:13px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px;width:220px}
+
+  .toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%) translateY(20px);opacity:0;
+    background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:999px;font-size:14px;
+    transition:all .25s;z-index:20;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  footer{margin-top:48px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+  @media (max-width:700px){.fields{grid-template-columns:1fr}.editor{grid-template-columns:1fr}.editor iframe{display:none}}
+  @media print{.bar,.viewer,.panel,.actions,.toast{display:none!important}.card{opacity:1;animation:none;break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="kicker">Index · 網頁目錄</div>
+      <h1 id="siteTitle">我的網頁入口</h1>
+    </div>
+    <div class="meta"><span id="meta">讀取中…</span><br>
+      <button class="btn" id="adminToggle" style="margin-top:8px">⚙ 管理</button></div>
+  </header>
+
+  <!-- 管理面板 -->
+  <section class="panel" id="panel">
+    <h3>管理模式</h3>
+    <p class="hint">用 GitHub Token 直接上傳、編輯、刪除 repo 裡的檔案。Token 只存在<b>這台電腦的瀏覽器</b>，不會寫進 repo。<br>
+      改完後 GitHub Pages 需要約 1 分鐘重新部署，網頁才會更新。</p>
+    <div class="fields">
+      <label class="wide">GitHub Token<input id="fToken" type="password" placeholder="github_pat_…"></label>
+      <!-- 只有偵測不到 repo（例如自訂網域）時才會顯示 -->
+      <label class="wide" id="repoField" hidden>偵測不到 repo，請輸入「帳號/repo名稱」
+        <input id="fRepoFull" placeholder="例如 sam58/my-pages"></label>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="saveSettings">儲存設定</button>
+      <button class="btn" id="newPage">＋ 新增空白網頁</button>
+      <button class="btn danger" id="logout">清除 Token</button>
+      <span class="status" id="authStatus"></span>
+    </div>
+    <div class="drop" id="drop">把檔案拖到這裡，或<b>點這裡選擇</b><br>
+      <small>.html 會放進 <code>pages/</code>，圖片會放進 <code>images/</code>；同名檔案會覆蓋</small>
+      <input type="file" id="fileInput" multiple hidden accept=".html,.htm,image/*">
+    </div>
+  </section>
+
+  <div class="bar">
+    <label class="search">🔍<input id="q" type="search" placeholder="搜尋網頁標題或檔名…"></label>
+    <span class="count" id="count"></span>
+  </div>
+  <nav class="chips" id="chips"></nav>
+
+  <main class="grid" id="grid"></main>
+  <footer>新增網頁：把 .html 丟進 <b>pages/</b> 資料夾並 push，或用右上角「管理」直接上傳。</footer>
+</div>
+
+<!-- 預覽 -->
+<div class="viewer" id="viewer">
+  <div class="vbar">
+    <strong id="vTitle"></strong>
+    <a class="btn" id="vOpen" target="_blank" rel="noopener">新分頁開啟 ↗</a>
+    <button class="btn primary" id="vClose">關閉 ✕</button>
+  </div>
+  <iframe id="vFrame" title="預覽"></iframe>
+</div>
+
+<!-- 編輯器 -->
+<div class="viewer" id="editorView">
+  <div class="vbar">
+    <strong>編輯</strong>
+    <input id="eName" placeholder="檔名.html">
+    <button class="btn primary" id="eSave">💾 儲存到 GitHub</button>
+    <button class="btn" id="eClose">取消</button>
+  </div>
+  <div class="editor">
+    <textarea id="eText" spellcheck="false"></textarea>
+    <iframe id="ePreview" title="即時預覽"></iframe>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= 設定 =================
+   放在 GitHub Pages（xxx.github.io/repo/）時，owner / repo 會自動偵測。
+   若用自訂網域，請手動填 owner 和 repo（或在「管理」面板填）。      */
+const CONFIG = {
+  folder: "pages",     // 放網頁的資料夾
+  imageFolder: "images",
+  owner: "",
+  repo: "",
+  branch: "",          // 留空 = 預設分支
+  title: "我的網頁入口"
+};
+
+const $ = id => document.getElementById(id);
+const LS = {
+  get: k => localStorage.getItem("portal_" + k) || "",
+  set: (k, v) => v ? localStorage.setItem("portal_" + k, v) : localStorage.removeItem("portal_" + k)
+};
+
+function toast(msg){
+  $("toast").textContent = msg; $("toast").classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => $("toast").classList.remove("show"), 3200);
+}
+
+function detectRepo(){
+  let owner = LS.get("owner") || CONFIG.owner, repo = LS.get("repo") || CONFIG.repo;
+  const host = location.hostname;
+  if ((!owner || !repo) && host.endsWith(".github.io")){
+    owner = owner || host.split(".")[0];
+    const seg = location.pathname.split("/").filter(Boolean)[0];
+    repo = repo || (seg && !seg.includes(".") ? seg : host);
+  }
+  return owner && repo ? {owner, repo, branch: LS.get("branch") || CONFIG.branch} : null;
+}
+
+/* ---------- GitHub API ---------- */
+async function gh(path, opts = {}){
+  const r = detectRepo();
+  if (!r) throw new Error("請先在管理面板填 owner 和 repo");
+  const headers = {Accept: "application/vnd.github+json"};
+  const token = LS.get("token");
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`https://api.github.com/repos/${r.owner}/${r.repo}${path}`, {...opts, headers});
+  if (!res.ok){
+    let msg = res.status;
+    try { msg += " " + (await res.json()).message; } catch(e){}
+    throw new Error(msg);
+  }
+  return res.status === 204 ? null : res.json();
+}
+const refQ = () => { const b = detectRepo()?.branch; return b ? `?ref=${encodeURIComponent(b)}` : ""; };
+const encPath = p => p.split("/").map(encodeURIComponent).join("/");
+
+// UTF-8 / 二進位 <-> base64
+const toB64 = bytes => { let s = ""; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s); };
+const textToB64 = t => toB64(new TextEncoder().encode(t));
+const b64ToText = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, "")), c => c.charCodeAt(0)));
+
+async function getSha(path){
+  try { return (await gh(`/contents/${encPath(path)}${refQ()}`)).sha; } catch(e){ return null; }
+}
+async function putFile(path, b64, message){
+  const sha = await getSha(path);
+  const body = {message, content: b64};
+  if (sha) body.sha = sha;
+  const b = detectRepo().branch; if (b) body.branch = b;
+  return gh(`/contents/${encPath(path)}`, {method: "PUT", body: JSON.stringify(body)});
+}
+async function deleteFile(path){
+  const sha = await getSha(path);
+  if (!sha) throw new Error("找不到檔案");
+  const body = {message: `刪除 ${path}`, sha};
+  const b = detectRepo().branch; if (b) body.branch = b;
+  return gh(`/contents/${encPath(path)}`, {method: "DELETE", body: JSON.stringify(body)});
+}
+
+/* ---------- 讀取網頁清單 ---------- */
+async function listFromGitHub(){
+  const data = await gh(`/contents/${CONFIG.folder}${refQ()}`);
+  const r = detectRepo();
+  return {
+    source: `GitHub · ${r.owner}/${r.repo}`,
+    items: data.filter(f => f.type === "file" && /\.html?$/i.test(f.name))
+               .map(f => ({file: f.name, path: `${CONFIG.folder}/${f.name}`}))
+  };
+}
+async function listFromManifest(){
+  const res = await fetch("pages.json", {cache: "no-store"});
+  if (!res.ok) throw new Error("no manifest");
+  const data = await res.json();
+  return {
+    source: "pages.json",
+    items: data.map(x => typeof x === "string" ? {file: x} : x)
+               .map(x => ({...x, path: x.path || `${CONFIG.folder}/${x.file}`}))
+  };
+}
+
+// 分類：<meta name="category" content="工具">
+// 縮圖：<meta property="og:image" content="../images/xxx.png">（沒有就顯示網頁縮小預覽）
+async function enrich(item){
+  try{
+    const html = await (await fetch(item.path, {cache: "no-store"})).text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const meta = sel => doc.querySelector(sel)?.getAttribute("content");
+    item.title ||= doc.querySelector("title")?.textContent.trim();
+    item.description ||= meta('meta[name="description"]')
+      || doc.querySelector("p")?.textContent.trim().slice(0, 80);
+    item.category ||= meta('meta[name="category"]');
+    const img = meta('meta[property="og:image"]') || meta('meta[name="thumbnail"]');
+    if (!item.image && img) item.image = new URL(img, new URL(item.path, location.href)).href;
+  }catch(e){}
+  item.title ||= item.file.replace(/\.html?$/i, "").replace(/[-_]/g, " ");
+  item.category ||= "未分類";
+  return item;
+}
+
+let ALL = [];
+let activeCat = "全部";
+
+function renderChips(){
+  const counts = {};
+  ALL.forEach(it => counts[it.category] = (counts[it.category] || 0) + 1);
+  const cats = ["全部", ...Object.keys(counts).sort((a, b) => a.localeCompare(b, "zh-Hant"))];
+  if (!counts[activeCat]) activeCat = "全部";
+  $("chips").style.display = cats.length <= 2 ? "none" : "flex";
+  $("chips").innerHTML = "";
+  cats.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "chip" + (c === activeCat ? " on" : "");
+    b.innerHTML = `<span></span><small>${c === "全部" ? ALL.length : counts[c]}</small>`;
+    b.querySelector("span").textContent = c;
+    b.onclick = () => { activeCat = c; renderChips(); applyFilter(); };
+    $("chips").appendChild(b);
+  });
+}
+
+function applyFilter(){
+  const k = $("q").value.trim().toLowerCase();
+  render(ALL.filter(it =>
+    (activeCat === "全部" || it.category === activeCat) &&
+    (it.title + it.file + (it.description || "") + it.category).toLowerCase().includes(k)));
+}
+
+function render(list){
+  $("count").textContent = `${list.length} / ${ALL.length} 個網頁`;
+  if (!ALL.length){
+    $("grid").innerHTML = `<div class="empty">還沒有找到網頁。<br>
+      請把 HTML 放進 <code>${CONFIG.folder}/</code> 資料夾，或打開「管理」直接上傳。<br>
+      若不是放在 GitHub Pages，請在 <code>pages.json</code> 列出檔名。</div>`;
+    return;
+  }
+  $("grid").innerHTML = "";
+  list.forEach((it, i) => {
+    const c = document.createElement("div");
+    c.className = "card"; c.tabIndex = 0; c.setAttribute("role", "button");
+    c.style.animationDelay = `${i * 40}ms`;
+    c.innerHTML = `<div class="thumb"><span class="tag"></span></div>
+      <span class="num">№ ${String(ALL.indexOf(it) + 1).padStart(2, "0")}</span>
+      <h2></h2><p></p><div class="file"><span>${CONFIG.folder}/</span><span></span></div>
+      <div class="actions"><button class="btn" data-act="edit">✎ 編輯</button>
+        <button class="btn danger" data-act="del">🗑 刪除</button></div>`;
+    const thumb = c.querySelector(".thumb");
+    c.querySelector(".tag").textContent = it.category;
+    if (it.image){
+      const img = document.createElement("img");
+      img.src = it.image; img.alt = ""; img.loading = "lazy";
+      thumb.appendChild(img);
+    } else {
+      const f = document.createElement("iframe");
+      f.src = it.path; f.loading = "lazy"; f.tabIndex = -1; f.setAttribute("aria-hidden", "true");
+      thumb.appendChild(f);
+    }
+    c.querySelector("h2").textContent = it.title;
+    c.querySelector("p").textContent = it.description || "";
+    c.querySelector(".file span:last-child").textContent = it.file;
+    c.onclick = e => {
+      const act = e.target.closest("[data-act]")?.dataset.act;
+      if (act === "edit") return openEditor(it);
+      if (act === "del") return removePage(it);
+      openViewer(it);
+    };
+    c.onkeydown = e => { if (e.key === "Enter" && e.target === c) openViewer(it); };
+    $("grid").appendChild(c);
+  });
+}
+
+async function load(){
+  let result = {source: "—", items: []};
+  try { result = await listFromGitHub(); }
+  catch(e){ try { result = await listFromManifest(); } catch(e2){} }
+  ALL = await Promise.all(result.items.map(enrich));
+  ALL.sort((a, b) => a.file.localeCompare(b.file, "zh-Hant", {numeric: true}));
+  $("meta").innerHTML = `來源 <b>${result.source}</b> · 資料夾 <b>/${CONFIG.folder}</b>`;
+  renderChips(); applyFilter();
+}
+
+/* ---------- 預覽 ---------- */
+function openViewer(it){
+  $("vTitle").textContent = it.title;
+  $("vOpen").href = it.path;
+  $("vFrame").src = it.path;
+  $("viewer").classList.add("open");
+}
+function closeAll(){
+  $("viewer").classList.remove("open"); $("vFrame").src = "about:blank";
+  $("editorView").classList.remove("open");
+}
+$("vClose").onclick = closeAll;
+document.addEventListener("keydown", e => e.key === "Escape" && closeAll());
+
+/* ---------- 管理模式 ---------- */
+function needToken(){
+  if (!LS.get("token")){ toast("請先在管理面板輸入 GitHub Token"); return true; }
+  return false;
+}
+function refreshAuth(){
+  const r = detectRepo();
+  $("repoField").hidden = !!r && !LS.get("owner");
+  $("fRepoFull").value = LS.get("owner") ? `${LS.get("owner")}/${LS.get("repo")}` : "";
+  $("fToken").value = LS.get("token");
+  const s = $("authStatus");
+  if (!LS.get("token")){ s.className = "status"; s.textContent = "尚未設定 Token"; return; }
+  s.className = "status"; s.textContent = "檢查中…";
+  gh("").then(d => {
+    const ok = d.permissions?.push;
+    s.className = "status " + (ok ? "ok" : "bad");
+    s.textContent = ok ? `✓ 已連線 ${d.full_name}，可寫入` : `已連線 ${d.full_name}，但 Token 沒有寫入權限`;
+  }).catch(e => { s.className = "status bad"; s.textContent = "✗ " + e.message; });
+}
+
+$("adminToggle").onclick = () => { document.body.classList.toggle("admin"); refreshAuth(); };
+$("saveSettings").onclick = () => {
+  if (!$("repoField").hidden){
+    const [owner, repo] = $("fRepoFull").value.trim().replace(/^https?:\/\/github\.com\//, "").split("/");
+    LS.set("owner", owner); LS.set("repo", repo);
+  }
+  LS.set("token", $("fToken").value.trim());
+  toast("設定已儲存"); refreshAuth(); load();
+};
+$("logout").onclick = () => { LS.set("token", ""); refreshAuth(); toast("已從這台電腦清除 Token"); };
+
+// 上傳
+async function uploadFiles(files){
+  if (needToken()) return;
+  for (const f of files){
+    const isHtml = /\.html?$/i.test(f.name);
+    const isImg = f.type.startsWith("image/");
+    if (!isHtml && !isImg){ toast(`略過 ${f.name}（只接受 HTML 和圖片）`); continue; }
+    const path = `${isHtml ? CONFIG.folder : CONFIG.imageFolder}/${f.name}`;
+    toast(`上傳中：${f.name}…`);
+    try{
+      await putFile(path, toB64(new Uint8Array(await f.arrayBuffer())), `上傳 ${path}`);
+      toast(`✓ 已上傳 ${path}`);
+    }catch(e){ toast(`✗ ${f.name}：${e.message}`); return; }
+  }
+  setTimeout(load, 800);
+  toast("完成！GitHub Pages 約 1 分鐘後更新");
+}
+const drop = $("drop");
+drop.onclick = () => $("fileInput").click();
+$("fileInput").onchange = e => { uploadFiles([...e.target.files]); e.target.value = ""; };
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => uploadFiles([...e.dataTransfer.files]));
+
+// 編輯器
+let editing = null;
+const TEMPLATE = `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新網頁</title>
+<meta name="description" content="這裡寫一句描述">
+<meta name="category" content="未分類">
+</head>
+<body>
+<h1>新網頁</h1>
+<p>開始寫內容吧。</p>
+<a href="../index.html">← 回入口</a>
+</body>
+</html>`;
+
+async function openEditor(it){
+  if (needToken()) return;
+  editing = it;
+  $("eName").value = it ? it.file : "new-page.html";
+  $("eName").disabled = !!it;
+  $("eText").value = it ? "讀取中…" : TEMPLATE;
+  $("editorView").classList.add("open");
+  if (it){
+    try{
+      const d = await gh(`/contents/${encPath(it.path)}${refQ()}`);
+      $("eText").value = b64ToText(d.content);
+    }catch(e){ $("eText").value = ""; toast("讀取失敗：" + e.message); }
+  }
+  updatePreview();
+}
+function updatePreview(){ $("ePreview").srcdoc = $("eText").value; }
+$("eText").addEventListener("input", () => { clearTimeout(updatePreview.t); updatePreview.t = setTimeout(updatePreview, 400); });
+$("eText").addEventListener("keydown", e => {
+  if (e.key === "Tab"){ e.preventDefault(); document.execCommand("insertText", false, "  "); }
+  if ((e.ctrlKey || e.metaKey) && e.key === "s"){ e.preventDefault(); $("eSave").click(); }
+});
+$("eClose").onclick = closeAll;
+$("newPage").onclick = () => openEditor(null);
+$("eSave").onclick = async () => {
+  let name = $("eName").value.trim();
+  if (!name) return toast("請輸入檔名");
+  if (!/\.html?$/i.test(name)) name += ".html";
+  const path = `${CONFIG.folder}/${name}`;
+  if (!editing && await getSha(path) && !confirm(`${name} 已存在，要覆蓋嗎？`)) return;
+  $("eSave").disabled = true;
+  try{
+    await putFile(path, textToB64($("eText").value), `${editing ? "編輯" : "新增"} ${path}`);
+    toast("✓ 已儲存！GitHub Pages 約 1 分鐘後更新");
+    closeAll(); setTimeout(load, 800);
+  }catch(e){ toast("✗ 儲存失敗：" + e.message); }
+  $("eSave").disabled = false;
+};
+
+// 刪除
+async function removePage(it){
+  if (needToken()) return;
+  if (!confirm(`確定要從 GitHub 刪除「${it.title}」(${it.file}) 嗎？`)) return;
+  try{ await deleteFile(it.path); toast("✓ 已刪除"); setTimeout(load, 800); }
+  catch(e){ toast("✗ 刪除失敗：" + e.message); }
+}
+
+$("q").addEventListener("input", applyFilter);
+document.title = CONFIG.title; $("siteTitle").textContent = CONFIG.title;
+load();
+</script>
+</body>
+</html>
