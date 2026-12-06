@@ -76,6 +76,20 @@
   .ib.danger{color:var(--bad)}
   .admin-only{display:none;gap:6px;flex-wrap:wrap}
   body.admin .admin-only{display:inline-flex}
+  .tools{align-items:center}
+  .ib.more{margin-left:auto;font-size:16px;line-height:1;padding:3px 10px;letter-spacing:1px}
+
+  /* 「⋯」選單 */
+  .menu{position:fixed;z-index:12;min-width:190px;background:var(--card);border:1.5px solid var(--ink);
+    border-radius:12px;box-shadow:4px 4px 0 var(--ink);padding:6px;display:none}
+  .menu.open{display:block;animation:pop .14s ease}
+  .menu button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:transparent;font:inherit;
+    font-size:14px;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--ink);text-align:left}
+  .menu button:hover,.menu button:focus-visible{background:var(--accent-soft);outline:0}
+  .menu button.danger{color:var(--bad)}
+  .menu .mi{width:22px;text-align:center;font-family:var(--mono);font-size:12.5px}
+  .menu hr{border:0;border-top:1px dashed var(--line);margin:4px 2px}
+  @keyframes pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 
   /* 清單模式 */
   .grid.list{grid-template-columns:minmax(0,1fr);gap:10px}
@@ -167,7 +181,7 @@
     .editor textarea{border-right:0}
     .vbar input{width:100%}
   }
-  @media print{.bar,.chips,.viewer,.panel,.tools,.toast,.modal,#adminToggle{display:none!important}
+  @media print{.bar,.chips,.viewer,.panel,.tools,.toast,.modal,.menu,#adminToggle{display:none!important}
     .card{opacity:1;animation:none;break-inside:avoid}}
 </style>
 </head>
@@ -262,6 +276,7 @@
   </div>
 </div>
 
+<div class="menu" id="menu" role="menu"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -542,14 +557,8 @@ function render(list, total){
         <div class="file"><span class="fname"></span><span>${it.updated ? ago(it.updated) : ""}</span></div>
         <div class="tools">
           <button class="ib" data-act="copy">🔗 複製連結</button>
-          <button class="ib" data-act="qr">▦ QR</button>
-          <span class="admin-only">
-            <button class="ib" data-act="pin">${pinned ? "取消置頂" : "📌 置頂"}</button>
-            <button class="ib" data-act="info">✎ 資訊</button>
-            <button class="ib" data-act="edit">&lt;/&gt; 程式碼</button>
-            <button class="ib" data-act="hide">${hidden ? "👁 顯示" : "🙈 隱藏"}</button>
-            <button class="ib danger" data-act="del">🗑</button>
-          </span>
+          <button class="ib admin-only" data-act="info">✎ 編輯資訊</button>
+          <button class="ib more" data-act="more" aria-label="更多動作" aria-haspopup="menu">⋯</button>
         </div>
       </div>`;
     c.querySelector(".cat").textContent = it.category;
@@ -569,11 +578,10 @@ function render(list, total){
       }
     }
     c.onclick = e => {
-      const act = e.target.closest("[data-act]")?.dataset.act;
-      if (!act) return e.target.closest(".tools") ? undefined : openViewer(it);
-      ({copy: () => copyText(pageUrl(it)), qr: () => openQR(it), pin: () => toggleList("pinned", it),
-        hide: () => toggleList("hidden", it), info: () => openInfo(it), edit: () => openEditor(it),
-        del: () => removePage(it)})[act]();
+      const btn = e.target.closest("[data-act]");
+      if (!btn) return e.target.closest(".tools") ? undefined : openViewer(it);
+      if (btn.dataset.act === "more") return toggleMenu(it, btn);
+      runAct(btn.dataset.act, it);
     };
     c.onkeydown = e => { if (e.key === "Enter" && e.target === c) openViewer(it); };
     $("grid").appendChild(c);
@@ -634,8 +642,53 @@ $("mClose").onclick = closeModal;
 $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
+  if ($("menu").classList.contains("open")) return closeMenu();
   $("modal").classList.contains("open") ? closeModal() : closeAll();
 });
+
+/* ---------- 卡片動作 + 「⋯」選單 ---------- */
+function runAct(act, it){
+  ({copy: () => copyText(pageUrl(it)), qr: () => openQR(it), open: () => window.open(it.path, "_blank", "noopener"),
+    pin: () => toggleList("pinned", it), hide: () => toggleList("hidden", it), info: () => openInfo(it),
+    edit: () => openEditor(it), del: () => removePage(it)})[act]?.();
+}
+let menuFor = null;
+function toggleMenu(it, btn){
+  if (menuFor === it && $("menu").classList.contains("open")) return closeMenu();
+  menuFor = it;
+  const admin = document.body.classList.contains("admin");
+  const pinned = CFG.pinned.includes(it.file), hidden = CFG.hidden.includes(it.file);
+  const items = [["qr", "▦", "QR Code"], ["open", "↗", "在新分頁開啟"]];
+  if (admin) items.push("-",
+    ["pin", "📌", pinned ? "取消置頂" : "置頂"],
+    ["edit", "</>", "編輯程式碼"],
+    ["hide", hidden ? "👁" : "🙈", hidden ? "重新顯示" : "隱藏"],
+    "-", ["del", "🗑", "刪除", "danger"]);
+  const m = $("menu");
+  m.innerHTML = "";
+  items.forEach(x => {
+    if (x === "-") return m.appendChild(document.createElement("hr"));
+    const b = document.createElement("button");
+    b.setAttribute("role", "menuitem");
+    if (x[3]) b.className = x[3];
+    b.innerHTML = `<span class="mi"></span><span></span>`;
+    b.firstChild.textContent = x[1]; b.lastChild.textContent = x[2];
+    b.onclick = () => { closeMenu(); runAct(x[0], it); };
+    m.appendChild(b);
+  });
+  m.classList.add("open");
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  const left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8));
+  const top = r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6;
+  m.style.left = left + "px"; m.style.top = Math.max(8, top) + "px";
+  m.querySelector("button")?.focus();
+}
+function closeMenu(){ $("menu").classList.remove("open"); menuFor = null; }
+document.addEventListener("click", e => {
+  if (!e.target.closest("#menu") && !e.target.closest('[data-act="more"]')) closeMenu();
+});
+addEventListener("scroll", closeMenu, true);
+addEventListener("resize", closeMenu);
 
 /* ---------- 工具列：排序、顯示方式、搜尋 ---------- */
 $("sort").value = LS.get("sort") || "updated";
