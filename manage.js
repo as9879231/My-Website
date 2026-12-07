@@ -402,7 +402,10 @@ async function openEditor(it){
   $("eName").disabled = !!it;
   $("eHist").hidden = !it;
   $("eText").value = eOriginal = it ? "讀取中…" : template(editDir);
+  setEditorPane("code");
   $("editorView").classList.add("open");
+  document.body.classList.add("noscroll");
+  pushOverlay();
   if (it){
     try { $("eText").value = await readFile(it.path); }
     catch(e){ $("eText").value = ""; toast("讀取失敗：" + e.message); }
@@ -463,5 +466,18 @@ $("eHist").onclick = async () => {
     });
   }catch(e){ $("mBody").innerHTML = `<p class="hint">讀取失敗：${escText(e.message)}</p>`; }
 };
+
+/* ---------- 手機：編輯器的「程式碼 / 預覽」切換、右下角「＋」---------- */
+function setEditorPane(pane){
+  document.querySelectorAll(".etabs button").forEach(x => x.classList.toggle("on", x.dataset.pane === pane));
+  $("editorView").querySelector(".editor").classList.toggle("show-preview", pane === "preview");
+  if (pane === "preview") updatePreview();
+}
+document.querySelectorAll(".etabs button").forEach(b => b.onclick = () => setEditorPane(b.dataset.pane));
+$("fab").onclick = e => showMenu("__fab__", e.currentTarget, [
+  ["📁", "新增資料夾", () => $("newFolder").click()],
+  ["📄", "新增網頁", () => $("newPage").click()],
+  ["⬆", "上傳檔案", () => $("uploadBtn").click()]
+], `新增到「${cwd || "最上層"}」`);
 
 load();

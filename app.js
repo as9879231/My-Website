@@ -58,6 +58,7 @@ function detectRepo(){
 }
 const isAdmin = () => document.body.classList.contains("admin");
 const canManage = () => isAdmin() && !!LS.get("token");
+const isMobile = () => matchMedia("(max-width:700px)").matches;
 
 /* ---------- GitHub API ---------- */
 async function gh(path, opts = {}){
@@ -295,6 +296,7 @@ function renderCrumbs(searching){
     nav.appendChild(s);
     mk(p, parts.slice(0, i + 1).join("/"), i === parts.length - 1);
   });
+  nav.scrollLeft = nav.scrollWidth;   // 手機上路徑太長時，捲到最右邊顯示目前的資料夾
 }
 
 function render(folders, files, searching){
@@ -309,7 +311,7 @@ function render(folders, files, searching){
     const msg = searching ? "找不到符合的網頁。"
       : !ALL.length && !FOLDERS.size
         ? `還沒有找到網頁。<br>請把 HTML 放進 <code>${CONFIG.folder}/</code> 資料夾，或打開「管理」直接上傳。<br>若不是放在 GitHub Pages，請在 <code>pages.json</code> 列出檔名。`
-        : `這個資料夾是空的。${isAdmin() ? "<br>把檔案拖進視窗，就會上傳到這裡。" : ""}`;
+        : `這個資料夾是空的。${!isAdmin() ? "" : isMobile() ? "<br>按右下角的 ＋ 就能新增或上傳。" : "<br>把檔案拖進視窗，就會上傳到這裡。"}`;
     grid.innerHTML = `<div class="empty">${msg}</div>`;
     return;
   }
@@ -333,7 +335,7 @@ function folderCard(d, i, view){
   c.querySelector("p").textContent = `${n} 個網頁${sub ? ` · ${sub} 個子資料夾` : ""}`;
   c.onclick = e => {
     const btn = e.target.closest("[data-act]");
-    if (btn) return showMenu(d, btn, folderMenuItems(d));
+    if (btn) return showMenu(d, btn, folderMenuItems(d), "📁 " + baseName(d));
     if (!e.target.closest(".tools")) openFolder(d);
   };
   c.onkeydown = e => { if (e.key === "Enter" && e.target === c) openFolder(d); };
@@ -380,7 +382,7 @@ function fileCard(it, i, view, searching){
   c.onclick = e => {
     const btn = e.target.closest("[data-act]");
     if (!btn) return e.target.closest(".tools") ? undefined : openViewer(it);
-    if (btn.dataset.act === "more") return showMenu(it, btn, fileMenuItems(it));
+    if (btn.dataset.act === "more") return showMenu(it, btn, fileMenuItems(it), it.title);
     if (btn.dataset.act === "copy") return copyText(pageUrl(it));
     if (btn.dataset.act === "info") return openInfo(it);
   };
@@ -414,10 +416,12 @@ function folderMenuItems(d){
   return items;
 }
 let menuFor = null;
-function showMenu(key, btn, items){
+function showMenu(key, btn, items, title){
   if (menuFor === key && $("menu").classList.contains("open")) return closeMenu();
   menuFor = key;
   const m = $("menu"); m.innerHTML = "";
+  const t = document.createElement("div"); t.className = "mt"; t.textContent = title || "";
+  m.appendChild(t);   // 標題只在手機的下方選單顯示
   items.forEach(x => {
     if (x === "-") return m.appendChild(document.createElement("hr"));
     const b = document.createElement("button");
@@ -428,19 +432,21 @@ function showMenu(key, btn, items){
     b.onclick = () => { closeMenu(); x[2](); };
     m.appendChild(b);
   });
-  m.classList.add("open");
+  m.classList.add("open"); $("menuBack").classList.add("on");
   const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
   const left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8));
   const top = r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6;
   m.style.left = left + "px"; m.style.top = Math.max(8, top) + "px";
-  m.querySelector("button")?.focus();
+  if (!isMobile()) m.querySelector("button")?.focus();
 }
-function closeMenu(){ $("menu").classList.remove("open"); menuFor = null; }
+function closeMenu(){ $("menu").classList.remove("open"); $("menuBack").classList.remove("on"); menuFor = null; }
+$("menuBack").onclick = closeMenu;
 document.addEventListener("click", e => {
   if (!e.target.closest("#menu") && !e.target.closest('[data-act="more"]')) closeMenu();
 });
-addEventListener("scroll", closeMenu, true);
-addEventListener("resize", closeMenu);
+// 手機捲動時網址列會縮放、觸發 resize，所以只有電腦版才在捲動時關選單
+addEventListener("scroll", () => { if (!isMobile()) closeMenu(); }, true);
+addEventListener("resize", () => { if (!isMobile()) closeMenu(); });
 
 /* ---------- 複製連結 / QR Code ---------- */
 async function copyText(t){
@@ -468,17 +474,31 @@ function openViewer(it){
   $("vOpen").href = encPath(it.path);
   $("vFrame").src = encPath(it.path);
   $("viewer").classList.add("open");
+  document.body.classList.add("noscroll");
+  pushOverlay();
 }
 $("vCopy").onclick = () => viewing && copyText(pageUrl(viewing));
 $("vClose").onclick = () => closeAll();
 
-let eOriginal = "";
-function closeAll(){
-  const ed = $("editorView").classList.contains("open");
-  if (ed && $("eText").value !== eOriginal && !confirm("還沒儲存的修改會不見，確定要關閉嗎？")) return;
+/* 打開預覽或編輯器時記一筆瀏覽紀錄，按手機的「返回」會關掉視窗，而不是離開入口 */
+let eOriginal = "", overlayPushed = false;
+function pushOverlay(){ if (!overlayPushed){ history.pushState({overlay: 1}, ""); overlayPushed = true; } }
+function closeAll(fromPop){
+  const ed = $("editorView").classList.contains("open"), vw = $("viewer").classList.contains("open");
+  if (ed && $("eText").value !== eOriginal && !confirm("還沒儲存的修改會不見，確定要關閉嗎？")) return false;
   $("viewer").classList.remove("open"); $("vFrame").src = "about:blank";
   $("editorView").classList.remove("open");
+  document.body.classList.remove("noscroll");
+  if (!fromPop && overlayPushed && (ed || vw)){ overlayPushed = false; history.back(); }
+  return true;
 }
+addEventListener("popstate", () => {
+  if (!overlayPushed) return;
+  overlayPushed = false;
+  closeMenu();
+  if ($("modal").classList.contains("open")) closeModal();
+  if (!closeAll(true)) pushOverlay();   // 有沒存的修改、選擇不關閉時，留在編輯器
+});
 
 /* ---------- 小對話框 ---------- */
 let modalResolve = null;

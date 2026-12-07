@@ -2,7 +2,8 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#f4efe4">
 <title>我的網頁入口</title>
 <style>
   :root{
@@ -184,19 +185,111 @@
   .toast.show{opacity:1;transform:translateX(-50%)}
   footer{margin-top:48px;font-family:var(--mono);font-size:12px;color:var(--muted)}
 
+  /* 共用的小元件 */
+  .crumbbar{position:sticky;top:8px;z-index:5}
+  body.noscroll{overflow:hidden}
+  .menu-back{position:fixed;inset:0;z-index:11;display:none}
+  .menu-back.on{display:block}
+  .menu .mt{display:none}
+  .etabs{display:none}
+  .fab{display:none}
+  .mob-only{display:none}
+  @keyframes sheet{from{transform:translateY(100%)}to{transform:none}}
+
+  /* ===== 手機 ===== */
   @media (max-width:700px){
-    .wrap{padding:32px 16px 96px}
-    header{grid-template-columns:1fr;gap:12px}
-    .meta{text-align:left}
-    label.search{min-width:100%}
+    .wrap{padding:calc(24px + env(safe-area-inset-top)) 14px calc(120px + env(safe-area-inset-bottom))}
+    header{grid-template-columns:1fr;gap:10px;padding-bottom:14px}
+    h1{font-size:clamp(32px,10vw,44px)}
+    .meta{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
+    .meta br{display:none}
+    .meta>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+    #adminToggle{margin-top:0!important;flex-shrink:0}
+    .desk-only{display:none}
+    .mob-only{display:inline}
+
+    /* 工具列 */
+    .bar{margin:18px 0 12px;gap:8px}
+    label.search{min-width:100%;padding:10px 16px}
+    #sort{flex:1}
+    .btn,.seg button{min-height:40px}
+    .seg button{padding:6px 16px}
+
+    /* 路徑列：固定在上方、可以左右滑 */
+    .crumbbar{top:calc(6px + env(safe-area-inset-top));padding:6px;gap:6px;flex-wrap:nowrap;box-shadow:0 8px 16px -12px #0007}
+    .crumbs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    .crumbs::-webkit-scrollbar{display:none}
+    .crumbs button{min-height:36px;flex-shrink:0;max-width:160px}
+    .crumbs .note{white-space:nowrap}
+    .count{display:none}
+    body.admin .crumbbar .admin-only{display:none!important}
+
+    /* 分類：一排左右滑 */
+    .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px 16px;padding:2px 14px}
+    .chips::-webkit-scrollbar{display:none}
+    .chip{flex-shrink:0;padding:7px 14px}
+
+    /* 卡片 */
+    .grid{grid-template-columns:minmax(0,1fr);gap:12px}
+    .thumb{height:130px}
+    .body{padding:14px 14px 12px}
+    .card h2{font-size:19px}
+    .card.folder .thumb,.card.folder .badges{display:none}
+    .card.folder .body{flex-direction:row;align-items:center;flex-wrap:wrap;gap:2px 12px;padding:12px 12px 12px 16px}
+    .card.folder h2{flex:1;min-width:0}
+    .card.folder h2::before{content:"📁 "}
+    .card.folder .tools{order:1}
+    .card.folder p{order:2;flex-basis:100%}
+    .ib{padding:8px 12px;font-size:13px;border-radius:10px}
+    .ib.more{padding:7px 14px}
+    .grid.list .body{padding:10px 12px}
+
+    /* 管理面板 */
+    .panel{padding:16px;margin-top:16px}
+    .panel .row .btn{flex:1}
     .fields,.fields.look{grid-template-columns:1fr}
-    .viewer{padding:0}
-    .vbar{border-radius:0;border-left:0;border-right:0}
-    .viewer>iframe,.editor{border-radius:0;border-left:0;border-right:0;border-bottom:0}
+    input:not([type=file]),textarea,.form select,select.btn{font-size:16px}   /* 小於 16px 時 iPhone 會自動放大畫面 */
+
+    /* 右下角「＋」按鈕 */
+    body.admin .fab{display:flex;position:fixed;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9;
+      width:58px;height:58px;border-radius:50%;border:1.5px solid var(--ink);background:var(--ink);color:var(--paper);
+      font-size:30px;line-height:1;align-items:center;justify-content:center;box-shadow:3px 3px 0 var(--accent);cursor:pointer}
+    body.admin .fab:active{transform:scale(.94)}
+
+    /* 「⋯」選單、對話框：改成從下方滑上來 */
+    .menu{left:0!important;right:0;top:auto!important;bottom:0;min-width:0;border-radius:18px 18px 0 0;border-bottom:0;
+      box-shadow:0 -8px 30px #0003;padding:8px 10px calc(14px + env(safe-area-inset-bottom))}
+    .menu.open{animation:sheet .2s ease}
+    .menu .mt{display:block;font-family:var(--serif);font-weight:700;font-size:16px;padding:10px 12px 10px;
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:1px dashed var(--line);margin-bottom:4px}
+    .menu button{font-size:16px;padding:13px 12px}
+    .menu-back.on{background:#1d1b1666}
+    .modal{align-items:flex-end;padding:0}
+    .mbox{width:100%;border-radius:18px 18px 0 0;border-bottom:0;max-height:92vh;box-shadow:0 -8px 30px #0003;
+      padding:16px 16px calc(20px + env(safe-area-inset-bottom));animation:sheet .22s ease}
+    .form .row .btn{flex:1}
+
+    /* 預覽、編輯器：全螢幕 */
+    .viewer{padding:0;background:var(--paper)}
+    .vbar{border:0;border-radius:0;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;gap:6px}
+    .vbar .lbl{display:none}
+    .viewer>iframe,.editor{border-radius:0;border:0;border-top:1.5px solid var(--ink)}
+    #editorView .vbar strong{flex-basis:100%}
+    .vbar input{width:auto;flex:1;min-width:0;font-size:16px}
+    .etabs{display:inline-flex}
     .editor{grid-template-columns:1fr}
     .editor iframe{display:none}
-    .editor textarea{border-right:0}
-    .vbar input{width:100%}
+    .editor textarea{border-right:0;font-size:16px;padding:12px}
+    .editor.show-preview textarea{display:none}
+    .editor.show-preview iframe{display:block}
+
+    .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
+  }
+  /* 觸控螢幕：不做滑鼠移上去的效果，改成按下去的回饋 */
+  @media (hover:none){
+    .card:hover{transform:none;box-shadow:none}
+    .card.pinned:hover{box-shadow:4px 4px 0 var(--accent)}
+    .card:active{transform:scale(.985)}
   }
   @media print{.bar,.chips,.crumbbar .admin-only,.viewer,.panel,.tools,.toast,.modal,.menu,.dropzone,#adminToggle{display:none!important}
     .card{animation:none;break-inside:avoid}}
@@ -217,8 +310,9 @@
   <section class="panel" id="panel">
     <h3>管理模式</h3>
     <p class="hint">Token 只存在<b>這台電腦的瀏覽器</b>，不會寫進 repo。改完後 GitHub Pages 約 1 分鐘重新部署。<br>
-      上傳：把檔案<b>直接拖進視窗</b>，就會放進目前打開的資料夾；也可以用下方路徑列的「⬆ 上傳」。<br>
-      移動：把網頁卡片<b>拖到資料夾或上方路徑</b>上。</p>
+      <span class="desk-only">上傳：把檔案<b>直接拖進視窗</b>，就會放進目前打開的資料夾；也可以用下方路徑列的「⬆ 上傳」。<br>
+      移動：把網頁卡片<b>拖到資料夾或上方路徑</b>上。</span>
+      <span class="mob-only">新增、上傳：按右下角的 <b>＋</b>。移動網頁：按卡片的 <b>⋯</b> →「移動到…」。</span></p>
     <div class="fields">
       <label class="wide">GitHub Token<input id="fToken" type="password" placeholder="github_pat_…"></label>
       <label class="wide" id="repoField" hidden>偵測不到 repo，請輸入「帳號/repo名稱」
@@ -271,9 +365,9 @@
 <div class="viewer" id="viewer">
   <div class="vbar">
     <strong id="vTitle"></strong>
-    <button class="btn" id="vCopy">🔗 複製連結</button>
-    <a class="btn" id="vOpen" target="_blank" rel="noopener">新分頁 ↗</a>
-    <button class="btn primary" id="vClose">關閉 ✕</button>
+    <button class="btn" id="vCopy" title="複製連結">🔗<span class="lbl"> 複製連結</span></button>
+    <a class="btn" id="vOpen" target="_blank" rel="noopener" title="新分頁開啟">↗<span class="lbl"> 新分頁</span></a>
+    <button class="btn primary" id="vClose">✕<span class="lbl"> 關閉</span></button>
   </div>
   <iframe id="vFrame" title="預覽"></iframe>
 </div>
@@ -283,9 +377,10 @@
   <div class="vbar">
     <strong id="eTitle">編輯程式碼</strong>
     <input id="eName" placeholder="檔名.html">
-    <button class="btn" id="eHist">🕘 版本紀錄</button>
+    <div class="seg etabs" role="group" aria-label="切換"><button data-pane="code" class="on">程式碼</button><button data-pane="preview">預覽</button></div>
+    <button class="btn" id="eHist" title="版本紀錄">🕘<span class="lbl"> 版本紀錄</span></button>
     <button class="btn primary" id="eSave">💾 儲存</button>
-    <button class="btn" id="eClose">取消</button>
+    <button class="btn" id="eClose" title="取消">✕<span class="lbl"> 取消</span></button>
   </div>
   <div class="editor">
     <textarea id="eText" spellcheck="false"></textarea>
@@ -301,6 +396,8 @@
   </div>
 </div>
 
+<button class="fab" id="fab" data-act="more" aria-label="新增或上傳">＋</button>
+<div class="menu-back" id="menuBack"></div>
 <div class="menu" id="menu" role="menu"></div>
 <div class="dropzone" id="dropzone"></div>
 <div class="toast" id="toast"></div>
