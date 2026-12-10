@@ -41,15 +41,16 @@ async function syncManifest(){
 async function ensureNoJekyll(){
   if (!(await getSha(".nojekyll"))) await putFile(".nojekyll", "", "加入 .nojekyll");
 }
-// 置頂 / 隱藏清單裡的路徑跟著改名或刪除
-async function renameKeys(fn){
-  let changed = false;
+// 置頂 / 隱藏清單裡的路徑跟著改名或刪除（save=false 時先記著，最後用 flushConfig 一次存）
+let cfgDirty = false;
+async function renameKeys(fn, save = true){
   ["pinned", "hidden"].forEach(k => {
     const next = CFG[k].map(fn).filter(Boolean);
-    if (JSON.stringify(next) !== JSON.stringify(CFG[k])){ CFG[k] = next; changed = true; }
+    if (JSON.stringify(next) !== JSON.stringify(CFG[k])){ CFG[k] = next; cfgDirty = true; }
   });
-  if (changed) await saveConfig();
+  if (save) await flushConfig();
 }
+async function flushConfig(){ if (cfgDirty){ cfgDirty = false; await saveConfig(); } }
 // 檔案換到不同深度的資料夾時，修正指向 pages/ 外面的相對路徑（例如 ../index.html、../images/）
 function adjustLinks(html, oldDepth, newDepth){
   if (oldDepth === newDepth) return html;
@@ -116,16 +117,34 @@ function refreshAuth(){
     if (d.permissions?.push) ensureNoJekyll().catch(() => {});
   }).catch(e => { s.className = "status bad"; s.textContent = "✗ " + e.message; });
 }
-$("adminToggle").onclick = () => { document.body.classList.toggle("admin"); closeMenu(); refreshAuth(); applyFilter(); };
+// 設定面板：已經有 Token 就自動收起來，只留一行狀態
+function setPanel(open){
+  $("panel").classList.toggle("collapsed", !open);
+  $("panelToggle").textContent = open ? "收起 ▴" : "設定 ▾";
+}
+const panelDefault = () => !LS.get("token") || LS.get("panelOpen") === "1";
+$("panelToggle").onclick = () => {
+  const open = $("panel").classList.contains("collapsed");
+  LS.set("panelOpen", open ? "1" : ""); setPanel(open);
+};
+setPanel(panelDefault());
+
+$("adminToggle").onclick = () => {
+  document.body.classList.toggle("admin");
+  if (!isAdmin() && selecting) setSelecting(false);
+  setPanel(panelDefault());
+  closeMenu(); refreshAuth(); applyFilter();
+};
 $("saveSettings").onclick = () => {
   if (!$("repoField").hidden){
     const [owner, repo] = $("fRepoFull").value.trim().replace(/^https?:\/\/github\.com\//, "").split("/");
     LS.set("owner", owner); LS.set("repo", repo);
   }
   LS.set("token", $("fToken").value.trim());
+  if (LS.get("token")){ LS.set("panelOpen", ""); setPanel(false); }
   toast("Token 已儲存"); refreshAuth(); load();
 };
-$("logout").onclick = () => { LS.set("token", ""); refreshAuth(); applyFilter(); toast("已從這台電腦清除 Token"); };
+$("logout").onclick = () => { LS.set("token", ""); setPanel(true); refreshAuth(); applyFilter(); toast("已從這台電腦清除 Token"); };
 $("fAccent").oninput = e => document.documentElement.style.setProperty("--accent", e.target.value);
 $("saveLook").onclick = async () => {
   if (needToken()) return;
@@ -194,6 +213,7 @@ function makeDraggable(c, it){
   if (!canManage()) return;
   c.draggable = true;
   c.addEventListener("dragstart", e => {
+    if (selecting){ e.preventDefault(); return; }
     dragRel = it.rel; c.classList.add("dragging");
     e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.rel);
   });
@@ -214,26 +234,28 @@ function makeDropTarget(el, dir){
 }
 
 /* ---------- 網頁：移動、改名、刪除 ---------- */
+// 核心動作：只搬檔案，不重新整理畫面（單筆和批量都用這個）
+async function moveFileCore(it, newRel, html = null){
+  const newPath = relPath(newRel);
+  let src = html ?? await readFile(it.path);
+  src = adjustLinks(src, depthOf(it.dir), depthOf(parentOf(newRel)));
+  if (newPath === it.path){ await putFile(it.path, textToB64(src), `更新資訊 ${it.path}`); return false; }
+  if (await getSha(newPath)) throw new Error(`「${newRel}」已經有同名的檔案`);
+  await putFile(newPath, textToB64(src), `移動 ${it.rel} → ${newRel}`);
+  await deleteFile(it.path);
+  await renameKeys(k => k === it.rel ? newRel : k, false);
+  return true;
+}
 async function movePage(it, newRel, html = null){
   if (needToken()) return false;
-  const newPath = relPath(newRel);
   try{
-    let src = html ?? await readFile(it.path);
-    src = adjustLinks(src, depthOf(it.dir), depthOf(parentOf(newRel)));
-    if (newPath !== it.path){
-      if (await getSha(newPath)) throw new Error("目的地已經有同名的檔案");
-      toast("移動中…");
-      await putFile(newPath, textToB64(src), `移動 ${it.rel} → ${newRel}`);
-      await deleteFile(it.path);
-      await renameKeys(k => k === it.rel ? newRel : k);
-      await syncManifest();
-      toast(`✓ 已移到「${parentOf(newRel) || "最上層"}」`);
-    } else {
-      await putFile(it.path, textToB64(src), `更新資訊 ${it.path}`);
-      toast("✓ 已儲存！GitHub Pages 約 1 分鐘後更新");
-    }
+    if (relPath(newRel) !== it.path) toast("移動中…");
+    const moved = await moveFileCore(it, newRel, html);
+    await flushConfig();
+    if (moved){ await syncManifest(); toast(`✓ 已移到「${parentOf(newRel) || "最上層"}」`); }
+    else toast("✓ 已儲存！GitHub Pages 約 1 分鐘後更新");
     load(); return true;
-  }catch(e){ toast("✗ 失敗：" + e.message); return false; }
+  }catch(e){ await flushConfig().catch(() => {}); toast("✗ 失敗：" + e.message); return false; }
 }
 async function moveFileTo(it){
   if (needToken()) return;
@@ -270,30 +292,33 @@ async function filesUnder(d){
   const pre = relPath(d) + "/";
   return (await getTree()).filter(n => n.type === "blob" && n.path.startsWith(pre));
 }
+async function moveFolderCore(d, newRel, progress = () => {}){
+  if (newRel.startsWith(d + "/")) throw new Error("不能把資料夾移到它自己裡面");
+  if (FOLDERS.has(newRel)) throw new Error(`「${newRel}」已經有同名的資料夾`);
+  const blobs = await filesUnder(d), oldPre = relPath(d), newPre = relPath(newRel);
+  const delta = depthOf(newRel) - depthOf(d);
+  for (let i = 0; i < blobs.length; i++){
+    const b = blobs[i];
+    progress(i + 1, blobs.length);
+    let b64 = await readRaw(b.path);
+    if (delta && /\.html?$/i.test(b.path)){
+      const fd = depthOf(parentOf(b.path.slice(CONFIG.folder.length + 1)));
+      b64 = textToB64(adjustLinks(b64ToText(b64), fd, fd + delta));
+    }
+    await putFile(newPre + b.path.slice(oldPre.length), b64, `移動 ${d} → ${newRel}`);
+    await deleteFile(b.path);
+  }
+  await renameKeys(k => k.startsWith(d + "/") ? newRel + k.slice(d.length) : k, false);
+  if (cwd && inFolder(cwd, d)) cwd = newRel + cwd.slice(d.length);
+}
 async function moveFolder(d, newRel){
   if (needToken() || newRel === d) return;
-  if (newRel.startsWith(d + "/")) return toast("不能把資料夾移到它自己裡面");
-  if (FOLDERS.has(newRel)) return toast("目的地已經有同名的資料夾");
   try{
-    const blobs = await filesUnder(d), oldPre = relPath(d), newPre = relPath(newRel);
-    const delta = depthOf(newRel) - depthOf(d);
-    for (let i = 0; i < blobs.length; i++){
-      const b = blobs[i];
-      toast(`移動中 ${i + 1}/${blobs.length}…`);
-      let b64 = await readRaw(b.path);
-      if (delta && /\.html?$/i.test(b.path)){
-        const fd = depthOf(parentOf(b.path.slice(CONFIG.folder.length + 1)));
-        b64 = textToB64(adjustLinks(b64ToText(b64), fd, fd + delta));
-      }
-      await putFile(newPre + b.path.slice(oldPre.length), b64, `移動 ${d} → ${newRel}`);
-      await deleteFile(b.path);
-    }
-    await renameKeys(k => k.startsWith(d + "/") ? newRel + k.slice(d.length) : k);
-    await syncManifest();
+    await moveFolderCore(d, newRel, (i, n) => toast(`移動中 ${i}/${n}…`));
+    await flushConfig(); await syncManifest();
     toast("✓ 資料夾已移動");
-    if (inFolder(cwd, d) && cwd) openFolder(newRel + cwd.slice(d.length));
-    load();
-  }catch(e){ toast("✗ 失敗：" + e.message + "（可能只搬了一部分，請重新整理後檢查）"); load(); }
+    openFolder(cwd); load();
+  }catch(e){ await flushConfig().catch(() => {}); toast("✗ 失敗：" + e.message + "（可能只搬了一部分，請重新整理後檢查）"); load(); }
 }
 async function renameFolder(d){
   if (needToken()) return;
@@ -308,23 +333,150 @@ async function moveFolderTo(d){
   if (t === null || t === parentOf(d)) return;
   moveFolder(d, join(t, baseName(d)));
 }
+async function deleteFolderCore(d, blobs, progress = () => {}){
+  for (let i = 0; i < blobs.length; i++){ progress(i + 1, blobs.length); await deleteFile(blobs[i].path); }
+  await renameKeys(k => k.startsWith(d + "/") ? null : k, false);
+  if (cwd && inFolder(cwd, d)) cwd = parentOf(d);
+}
 async function deleteFolder(d){
   if (needToken()) return;
   try{
     const blobs = await filesUnder(d);
     const pages = blobs.filter(b => /\.html?$/i.test(b.path)).length;
     if (!confirm(`確定要刪除資料夾「${d}」嗎？\n裡面的 ${pages} 個網頁（共 ${blobs.length} 個檔案）都會一起刪除。\n之後還是可以從 GitHub 的 commit 紀錄救回來。`)) return;
-    for (let i = 0; i < blobs.length; i++){
-      toast(`刪除中 ${i + 1}/${blobs.length}…`);
-      await deleteFile(blobs[i].path);
-    }
-    await renameKeys(k => k.startsWith(d + "/") ? null : k);
-    await syncManifest();
+    await deleteFolderCore(d, blobs, (i, n) => toast(`刪除中 ${i}/${n}…`));
+    await flushConfig(); await syncManifest();
     toast("✓ 資料夾已刪除");
-    if (cwd && inFolder(cwd, d)) openFolder(parentOf(d));
-    load();
-  }catch(e){ toast("✗ 刪除失敗：" + e.message); load(); }
+    openFolder(cwd); load();
+  }catch(e){ await flushConfig().catch(() => {}); toast("✗ 刪除失敗：" + e.message); load(); }
 }
+
+/* ---------- 批量管理 ---------- */
+function setSelecting(on){
+  selecting = on; SEL.clear();
+  document.body.classList.toggle("selecting", on);
+  closeMenu(); applyFilter(); updateSelbar();
+}
+function toggleSel(key, el){
+  SEL.has(key) ? SEL.delete(key) : SEL.add(key);
+  el.classList.toggle("selected", SEL.has(key));
+  updateSelbar();
+}
+const selFiles = () => [...SEL].filter(k => k.startsWith("f:")).map(k => ALL.find(x => x.rel === k.slice(2))).filter(Boolean);
+// 選到的資料夾裡如果還有選到子資料夾，只算最外層那個（它會一起處理）
+const selDirs = () => {
+  const ds = [...SEL].filter(k => k.startsWith("d:")).map(k => k.slice(2));
+  return ds.filter(d => !ds.some(o => o !== d && d.startsWith(o + "/")));
+};
+function updateSelbar(){
+  const f = selFiles(), d = selDirs(), n = f.length + d.length;
+  $("selCount").textContent = n ? `已選 ${n} 項` : "點卡片來選取";
+  $("selAll").textContent = RENDERED.length && RENDERED.every(k => SEL.has(k)) ? "取消全選" : "全選";
+  const b = s => document.querySelector(`[data-bulk="${s}"]`);
+  b("move").disabled = b("del").disabled = !n;
+  ["cat", "pin", "hide"].forEach(s => b(s).disabled = !f.length);   // 這三個只對網頁有用
+  b("pin").textContent = f.length && f.every(x => CFG.pinned.includes(x.rel)) ? "📌 取消置頂" : "📌 置頂";
+  b("hide").textContent = f.length && f.every(x => CFG.hidden.includes(x.rel)) ? "👁 顯示" : "🙈 隱藏";
+}
+$("selectBtn").onclick = () => { if (!needToken()) setSelecting(!selecting); };
+$("selDone").onclick = () => setSelecting(false);
+$("selAll").onclick = () => {
+  const all = RENDERED.length && RENDERED.every(k => SEL.has(k));
+  RENDERED.forEach(k => all ? SEL.delete(k) : SEL.add(k));
+  applyFilter();
+};
+
+let bulkBusy = false;
+async function bulk(fn){
+  if (needToken() || bulkBusy) return;
+  bulkBusy = true; document.body.classList.add("busy");
+  let fail = [], ok = "";
+  try { ({fail = [], ok = ""} = (await fn()) || {}); }
+  catch(e){ fail = [e.message]; }
+  if (ok || fail.length){
+    await flushConfig().catch(() => {});
+    await syncManifest();
+    toast(fail.length ? `完成，但有 ${fail.length} 個失敗：${fail.slice(0, 3).join("、")}${fail.length > 3 ? "…" : ""}` : ok);
+    setSelecting(false); openFolder(cwd); load();
+  }
+  bulkBusy = false; document.body.classList.remove("busy");
+}
+const errName = (name, e) => `${name}（${e.message}）`;
+
+const BULK = {
+  async move(){
+    const dirs = selDirs(), files = selFiles().filter(it => !dirs.some(d => inFolder(it.dir, d)));
+    const t = await pickFolder(`移動 ${files.length + dirs.length} 個項目`);
+    if (t === null) return;
+    if (dirs.some(d => inFolder(t, d))){ toast("不能把資料夾移到它自己裡面"); return; }
+    const total = files.length + dirs.length, fail = [];
+    let i = 0;
+    for (const it of files){
+      toast(`移動中 ${++i}/${total}：${it.file}`);
+      if (it.dir === t) continue;
+      try { await moveFileCore(it, join(t, it.file)); } catch(e){ fail.push(errName(it.file, e)); }
+    }
+    for (const d of dirs){
+      const step = ++i;
+      if (parentOf(d) === t) continue;
+      try { await moveFolderCore(d, join(t, baseName(d)), (a, n) => toast(`移動中 ${step}/${total}：📁 ${baseName(d)}（${a}/${n}）`)); }
+      catch(e){ fail.push(errName(baseName(d), e)); }
+    }
+    return {fail, ok: `✓ 已把 ${total} 個項目移到「${t || "最上層"}」`};
+  },
+  async del(){
+    const dirs = selDirs(), files = selFiles().filter(it => !dirs.some(d => inFolder(it.dir, d)));
+    const blobs = {};
+    for (const d of dirs) blobs[d] = await filesUnder(d);
+    const inner = dirs.reduce((s, d) => s + blobs[d].length, 0);
+    const parts = [files.length && `${files.length} 個網頁`, dirs.length && `${dirs.length} 個資料夾（裡面共 ${inner} 個檔案）`].filter(Boolean);
+    if (!confirm(`確定要刪除 ${parts.join("和")}嗎？\n之後還是可以從 GitHub 的 commit 紀錄救回來。`)) return;
+    const total = files.length + dirs.length, fail = [];
+    let i = 0;
+    for (const it of files){
+      toast(`刪除中 ${++i}/${total}：${it.file}`);
+      try { await deleteFile(it.path); await renameKeys(k => k === it.rel ? null : k, false); }
+      catch(e){ fail.push(errName(it.file, e)); }
+    }
+    for (const d of dirs){
+      const step = ++i;
+      try { await deleteFolderCore(d, blobs[d], (a, n) => toast(`刪除中 ${step}/${total}：📁 ${baseName(d)}（${a}/${n}）`)); }
+      catch(e){ fail.push(errName(baseName(d), e)); }
+    }
+    return {fail, ok: `✓ 已刪除 ${total} 個項目`};
+  },
+  async cat(){
+    const files = selFiles();
+    const cats = [...new Set(ALL.map(x => x.category))].filter(c => c !== "未分類").sort(cmp);
+    const name = await ask(`設定 ${files.length} 個網頁的分類`,
+      `分類名稱（留空 = 未分類）${cats.length ? "。現有：" + cats.join("、") : ""}`);
+    if (name === null) return;
+    const fail = [];
+    for (let i = 0; i < files.length; i++){
+      const it = files[i];
+      toast(`更新中 ${i + 1}/${files.length}：${it.file}`);
+      try { await putFile(it.path, textToB64(setMeta(await readFile(it.path), "name", "category", name)), `設定分類 ${it.rel}`); }
+      catch(e){ fail.push(errName(it.file, e)); }
+    }
+    return {fail, ok: `✓ 已把 ${files.length} 個網頁的分類改成「${name || "未分類"}」`};
+  },
+  pin(){ return bulkToggle("pinned", "置頂"); },
+  hide(){ return bulkToggle("hidden", "隱藏"); }
+};
+// 全部都已置頂（或隱藏）就全部取消，否則全部加上；只需要存一次 portal.json
+async function bulkToggle(key, label){
+  const files = selFiles(), allIn = files.every(x => CFG[key].includes(x.rel));
+  const before = [...CFG[key]];
+  files.forEach(x => {
+    const i = CFG[key].indexOf(x.rel);
+    if (allIn && i >= 0) CFG[key].splice(i, 1);
+    if (!allIn && i < 0) CFG[key].push(x.rel);
+  });
+  try { await saveConfig(); }
+  catch(e){ CFG[key] = before; return {fail: [e.message]}; }
+  return {ok: `✓ 已${allIn ? "取消" : ""}${label} ${files.length} 個網頁`};
+}
+document.querySelectorAll("[data-bulk]").forEach(b => b.onclick = () => bulk(BULK[b.dataset.bulk]));
 
 /* ---------- 編輯網頁資訊（標題、分類、描述、縮圖、檔名）---------- */
 function insertHead(html, tag){
@@ -477,7 +629,9 @@ document.querySelectorAll(".etabs button").forEach(b => b.onclick = () => setEdi
 $("fab").onclick = e => showMenu("__fab__", e.currentTarget, [
   ["📁", "新增資料夾", () => $("newFolder").click()],
   ["📄", "新增網頁", () => $("newPage").click()],
-  ["⬆", "上傳檔案", () => $("uploadBtn").click()]
+  ["⬆", "上傳檔案", () => $("uploadBtn").click()],
+  "-",
+  ["☑", "多選（批量管理）", () => $("selectBtn").click()]
 ], `新增到「${cwd || "最上層"}」`);
 
 load();

@@ -201,6 +201,9 @@ async function enrich(item){
 }
 
 let ALL = [], FOLDERS = new Set(), cwd = "", activeCat = "全部", loadSeq = 0;
+// 多選：key 是 "f:網頁路徑" 或 "d:資料夾路徑"；RENDERED 是目前畫面上的卡片（給「全選」用）
+let selecting = false, RENDERED = [];
+const SEL = new Set();
 
 async function load(){
   const my = ++loadSeq;
@@ -228,7 +231,7 @@ function openFolder(d){
   if (location.hash === h || (!d && !location.hash)){ cwd = d; applyFilter(); }
   else location.hash = h;
 }
-addEventListener("hashchange", () => { readHash(); closeMenu(); activeCat = "全部"; applyFilter(); scrollTo({top: 0}); });
+addEventListener("hashchange", () => { readHash(); closeMenu(); activeCat = "全部"; SEL.clear(); applyFilter(); scrollTo({top: 0}); });
 
 const visibleFiles = () => ALL.filter(it => !CFG.hidden.includes(it.rel) || canManage());
 const inFolder = (rel, d) => !d || rel === d || rel.startsWith(d + "/");
@@ -307,6 +310,8 @@ function render(folders, files, searching){
   $("count").textContent = searching ? `${files.length} 個結果`
     : [folders.length && `${folders.length} 個資料夾`, `${files.length} 個網頁`].filter(Boolean).join(" · ");
   const grid = $("grid"); grid.innerHTML = "";
+  RENDERED = [...folders.map(d => "d:" + d), ...files.map(f => "f:" + f.rel)];
+  if (selecting) updateSelbar();
   if (!folders.length && !files.length){
     const msg = searching ? "找不到符合的網頁。"
       : !ALL.length && !FOLDERS.size
@@ -334,11 +339,13 @@ function folderCard(d, i, view){
   c.querySelector("h2").textContent = baseName(d);
   c.querySelector("p").textContent = `${n} 個網頁${sub ? ` · ${sub} 個子資料夾` : ""}`;
   c.onclick = e => {
+    if (selecting) return toggleSel("d:" + d, c);
     const btn = e.target.closest("[data-act]");
     if (btn) return showMenu(d, btn, folderMenuItems(d), "📁 " + baseName(d));
     if (!e.target.closest(".tools")) openFolder(d);
   };
-  c.onkeydown = e => { if (e.key === "Enter" && e.target === c) openFolder(d); };
+  c.onkeydown = e => { if (e.key === "Enter" && e.target === c) selecting ? toggleSel("d:" + d, c) : openFolder(d); };
+  if (SEL.has("d:" + d)) c.classList.add("selected");
   makeDropTarget(c, d);
   return c;
 }
@@ -380,13 +387,15 @@ function fileCard(it, i, view, searching){
     }
   }
   c.onclick = e => {
+    if (selecting) return toggleSel("f:" + it.rel, c);
     const btn = e.target.closest("[data-act]");
     if (!btn) return e.target.closest(".tools") ? undefined : openViewer(it);
     if (btn.dataset.act === "more") return showMenu(it, btn, fileMenuItems(it), it.title);
     if (btn.dataset.act === "copy") return copyText(pageUrl(it));
     if (btn.dataset.act === "info") return openInfo(it);
   };
-  c.onkeydown = e => { if (e.key === "Enter" && e.target === c) openViewer(it); };
+  c.onkeydown = e => { if (e.key === "Enter" && e.target === c) selecting ? toggleSel("f:" + it.rel, c) : openViewer(it); };
+  if (SEL.has("f:" + it.rel)) c.classList.add("selected");
   makeDraggable(c, it);
   return c;
 }
@@ -512,7 +521,26 @@ $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if ($("menu").classList.contains("open")) return closeMenu();
-  $("modal").classList.contains("open") ? closeModal() : closeAll();
+  if ($("modal").classList.contains("open")) return closeModal();
+  const overlayOpen = $("viewer").classList.contains("open") || $("editorView").classList.contains("open");
+  if (selecting && !overlayOpen) return setSelecting(false);
+  closeAll();
+});
+
+/* ---------- 手機鍵盤：算出鍵盤高度，讓對話框停在鍵盤上方 ---------- */
+if (window.visualViewport){
+  const vv = visualViewport, root = document.documentElement;
+  const upd = () => {
+    const kb = Math.max(0, Math.round(root.clientHeight - vv.height - vv.offsetTop));
+    root.style.setProperty("--kb", (kb > 60 ? kb : 0) + "px");   // 小於 60px 是網址列縮放，不算鍵盤
+    root.style.setProperty("--vvh", vv.height + "px");
+  };
+  vv.addEventListener("resize", upd); vv.addEventListener("scroll", upd); upd();
+}
+// 點進對話框裡的輸入框時，捲到看得到的位置（資訊表單比較長）
+$("modal").addEventListener("focusin", e => {
+  if (isMobile() && e.target.matches("input,textarea,select"))
+    setTimeout(() => e.target.scrollIntoView({block: "center", behavior: "smooth"}), 300);
 });
 
 /* ---------- 工具列 ---------- */
