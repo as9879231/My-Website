@@ -125,7 +125,7 @@ footer a{color:var(--teal)}
 </header>
 
 <nav>
-  <a href="#today">今天流程</a><a href="#know">基本知識</a><a href="#mcq">選擇題</a><a href="#short">電路題</a><a href="#oral">口試題</a><a href="#ask">反問</a>
+  <a href="#today">今天流程</a><a href="#job">工作內容</a><a href="#know">基本知識</a><a href="#mcq">選擇題</a><a href="#short">電路題</a><a href="#oral">口試題</a><a href="#ask">反問</a>
 </nav>
 
 <!-- 0 today -->
@@ -143,6 +143,50 @@ footer a{color:var(--teal)}
     <div id="todo"></div>
   </div>
   <div class="tip">面經說南亞科面試官多半親切、不刁難，難度偏低。主管最常深挖的是<b>碩論細節</b>，把「口試題」的第 3、4 題練熟最划算。</div>
+</section>
+
+<!-- job -->
+<section id="job">
+  <h2><span class="no">00+</span>這個職位在做什麼</h2>
+  <p class="lead">左邊是 104 職缺原文，右邊是白話說明和平常可能會做的事。白話說明是依一般 DRAM 產品開發工作推估的，實際分工以面試官說的為準，可以拿反問題第 1 題去確認。</p>
+
+  <div class="card" style="background:var(--navy);color:#fff;border-color:var(--navy)">
+    <b style="font-family:var(--serif);font-size:18px">一句話版本</b><br>
+    設計部門把晶片設計好、工廠做出來之後，產品開發工程師負責<b>確認它真的符合規格</b>，找出哪裡不好、為什麼不好，再跟設計、製程、測試一起改善，讓產品<b>可以穩定量產、交給客戶</b>。
+  </div>
+
+  <table style="background:var(--paper2);margin-top:12px">
+    <tr><th style="width:34%">職缺寫的</th><th>白話是什麼</th><th style="width:30%">平常可能會做</th></tr>
+    <tr><td><b>1. 協助新產品之研究、開發與測試驗證</b></td><td>新一代產品（例如新的 DDR5、LPDDR5）第一次做出來時，確認功能和規格都對。</td><td>看測試結果、在不同電壓／溫度／速度下驗證、整理驗證報告。</td></tr>
+    <tr><td><b>2. 執行產品性能分析、問題排除及改善方案評估</b></td><td>產品某些條件下會 fail，要找出是設計、製程還是測試的問題，再評估怎麼改。</td><td>用程式分析大量測試數據、畫 Shmoo plot、比對不同批次、跟相關部門討論原因。</td></tr>
+    <tr><td><b>3. 跨部門協調與專案執行</b></td><td>產品開發在中間，要串起設計、製程、測試、品保，甚至業務和客戶。</td><td>開會追進度、整理問題清單、確認各單位的改善時程。</td></tr>
+    <tr><td><b>4. 配合公司培訓計畫，逐步提升研發與管理能力</b></td><td>新人有教育訓練和導師帶，先學技術，之後慢慢學管專案。</td><td>上課、跟著前輩做、從小專案開始負責。</td></tr>
+  </table>
+
+  <div class="grid2" style="margin-top:12px">
+    <div class="card">
+      <h3>未來的升遷方向（職缺寫的）</h3>
+      <div style="font-size:14.5px">產品開發工程師 →<br>
+      <b>產品開發計劃經理</b>、<b>產品開發專案經理</b>（偏專案管理）<br>
+      <b>研發主任工程師</b>（偏技術）<br>
+      <b>技術管理職</b></div>
+      <div class="tip" style="margin-bottom:0">這跟你問卷寫的三年目標「從部分專案到完整專案」是同一個方向。</div>
+    </div>
+    <div class="card">
+      <h3>職缺條件 × 你</h3>
+      <table>
+        <tr><td>電機、電子相關科系</td><td>✔ 電機學士＋電子碩士</td></tr>
+        <tr><td>電子電路基礎</td><td>✔ 類比電路、ADC</td></tr>
+        <tr><td>邏輯思考與問題分析</td><td>✔ 前模擬除錯</td></tr>
+        <tr><td>加分：量測儀器</td><td>✔ 晶片量測</td></tr>
+        <tr><td>加分：Python 等程式</td><td>✔ Python、Matlab、Shell</td></tr>
+        <tr><td>加分：DRAM 相關專題</td><td>✘ 用 ADC 和感測放大器的關聯補</td></tr>
+        <tr><td>英文精通／3 年經歷</td><td>△ 照實說，強調學習意願</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="tip">面試被問「你知道這個職位在做什麼嗎？」，照上面的「一句話版本」講，再補一句「我碩論從設計到量測都做過，所以知道模擬和實際晶片會有落差，產品開發就是處理這個落差的工作」。</div>
 </section>
 
 <!-- 1 knowledge -->
