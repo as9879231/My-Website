@@ -297,7 +297,14 @@
   /* ===== 手機 ===== */
   @media (max-width:700px){
     .wrap{padding:calc(24px + env(safe-area-inset-top)) 14px calc(120px + env(safe-area-inset-bottom))}
-    header{grid-template-columns:1fr;gap:10px;padding-bottom:14px}
+    header{grid-template-columns:minmax(0,1fr);gap:10px;padding-bottom:14px}
+    header>*{min-width:0}
+    /* 保險：就算有東西太寬，也不要讓整個頁面可以往右滑（clip 不會影響路徑列的固定效果） */
+    html,body{overflow-x:clip;max-width:100%}
+    .panel,.phead{min-width:0;max-width:100%}
+    .phead{flex-wrap:nowrap}
+    .phead h3{flex-shrink:0}
+    #panelToggle{flex-shrink:0}
     h1{font-size:clamp(32px,10vw,44px)}
     .meta{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
     .meta br{display:none}
