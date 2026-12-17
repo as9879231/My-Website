@@ -1,9 +1,6 @@
 {
   "title": "我的網頁入口",
   "accent": "#d9480f",
-  "pinned": [
-    "電路/latchup.html",
-    "電路/流程.html"
-  ],
+  "pinned": [],
   "hidden": []
 }
