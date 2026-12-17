@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>求職投遞手帳</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Job Application Log</div>
+      <h1>求職<span>投遞</span>手帳</h1>
+    </div>
+    <div class="actions">
+      <button class="primary" id="addBtn">＋ 新增投遞</button>
+      <button class="plum" id="addInBtn">＋ 公司邀約</button>
+      <button class="ghost" id="exportBtn">⇩ 備份到 Excel</button>
+      <label class="btn ghost" for="fileIn" style="flex-direction:row;color:var(--ink);font-size:13px">⇪ 從備份還原<input type="file" id="fileIn" accept=".xlsx,.csv"></label>
+    </div>
+  </header>
+
+  <div class="backup" id="backup">
+    <span>💾 <b id="backupMsg"></b> 資料只存在這個瀏覽器，建議定期匯出備份。</span>
+    <button class="primary" id="backupNow">立即備份到 Excel</button>
+    <button class="later" id="backupLater">明天再提醒</button>
+  </div>
+  <div class="backup sugg" id="sugg">
+    <span>📭 <span id="suggMsg"></span></span>
+    <button class="primary" id="suggApply"></button>
+    <button class="ghost" id="suggView">先看是哪些</button>
+    <button class="later" id="suggLater">過幾天再提醒</button>
+  </div>
+
+  <div class="stats" id="stats"></div>
+  <div class="bar" id="bar"></div>
+  <div class="upcoming" id="upcoming"></div>
+
+  <div class="toolbar">
+    <div class="views" id="views">
+      <button data-v="table" class="on">☰ 表格</button>
+      <button data-v="kanban">▦ 看板</button>
+      <button data-v="cal">📅 行事曆</button>
+      <button data-v="stats">◔ 分析</button>
+    </div>
+    <div class="search-box"><input class="search" id="q" placeholder="搜尋公司、職位、備註、面試…"><button type="button" class="q-clr" id="qClr" title="清除搜尋" hidden>✕</button></div>
+    <select class="sort" id="originF">
+      <option value="">全部來源</option>
+      <option>主動投遞</option>
+      <option>公司邀約</option>
+    </select>
+    <button type="button" class="f-toggle" id="fToggle">☰ 篩選<span id="fTogN"></span></button>
+  </div>
+
+  <div class="filters" id="filters">
+    <span class="lab">篩選</span>
+    <select id="fCo" title="只看某一間公司"></select>
+    <select id="fCat" title="只看某個公司類別"></select>
+    <select id="fCh" title="只看某個管道"></select>
+    <select id="fLoc" title="只看某個地點"></select>
+    <span class="drange">日期<input type="date" id="fFrom" title="投遞／聯繫日期從">–<input type="date" id="fTo" title="投遞／聯繫日期到"></span>
+    <span class="fres" id="fRes" hidden></span>
+    <button type="button" class="clr" id="fClear" hidden>✕ 清除篩選（<span id="fN"></span>）</button>
+  </div>
+
+  <section id="vTable">
+    <div class="tbl-bar">
+      <label class="tgl phone-only sel-only"><input type="checkbox" class="cb" id="ckAll2">全選</label>
+      <span class="tb-sum" id="tbSum"></span>
+      <button type="button" class="phone-only sel-btn" id="selMode">選取</button>
+      <span class="narrow-only sort-pick"><span class="sp-lab">排序</span><select id="sortSel" title="排序方式">
+        <option value="date">日期</option><option value="company">公司</option><option value="channel">管道</option>
+        <option value="status">狀態</option><option value="interview">面試進度</option><option value="nextDate">下一步</option>
+      </select><button type="button" id="sortDirBtn" title="切換遞增／遞減">↓</button></span>
+      <label class="tgl" id="grpTgl"><input type="checkbox" class="cb" id="grpCo">依公司分組</label>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th class="ck"><input type="checkbox" class="cb" id="ckAll" title="全選這一頁"></th>
+          <th class="c-co" data-sort="company">公司 / 職位</th><th class="c-date" data-sort="date">日期</th><th class="c-ch" data-sort="channel">管道</th>
+          <th class="c-st" data-sort="status">狀態</th><th class="c-iv" data-sort="interview">面試進度</th><th class="c-loc">地點 / 薪資</th>
+          <th class="c-next" data-sort="nextDate">下一步</th><th class="c-note">備註</th><th class="c-act"></th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="pager"></div>
+  </section>
+
+  <section id="vKanban" hidden>
+    <p class="kb-hint"><span class="kb-mouse">拖曳卡片就能改狀態，點卡片看詳細資料。</span><span class="kb-touch">點卡片看詳細資料，也能在裡面改狀態。</span><span id="kbHidden"></span></p>
+    <div class="kanban" id="kanban"></div>
+  </section>
+
+  <section id="vCal" hidden>
+    <div class="calendar" id="calendar"></div>
+  </section>
+
+  <section id="vStats" hidden>
+    <div class="an-bar"><label class="tgl"><input type="checkbox" class="cb" id="anF">分析也套用篩選（公司、管道、地點、日期）</label><span class="sub" id="anNote"></span></div>
+    <div class="an-grid" id="analytics"></div>
+  </section>
+
+  <p class="hint">
+    上方的數字卡永遠算全部紀錄；篩選只會套用到表格、看板和行事曆（分析頁可以另外打開）。行事曆會連已結束的紀錄一起顯示，方便回頭看以前的面試。篩選和搜尋會記住，下次打開還在。<br>
+    資料只存在這個瀏覽器裡，記得定期按「備份到 Excel」。需要時可以用「從備份還原」，還原前會先列出備份檔和網頁上的資料有哪些不同，確認後才會把紀錄整份換回備份檔的內容。
+  </p>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <div class="dlg-h" id="dlgTitle">新增投遞</div>
+    <div class="dlg-body">
+    <div class="grid">
+      <label class="full">來源
+        <div class="seg">
+          <label><input type="radio" name="origin" value="主動投遞">✉ 我主動投遞</label>
+          <label><input type="radio" name="origin" value="公司邀約">☎ 公司／獵頭找我</label>
+        </div>
+      </label>
+      <label>公司 *<input name="company" list="coList" required></label>
+      <label>職位 *<input name="position" required></label>
+      <label class="full">公司類別<input name="category" list="catList" placeholder="例：IC設計、封測、第一梯隊（同一間公司的紀錄會一起套用）"></label>
+      <label><span id="dateLab">投遞日期</span><input type="date" name="date"></label>
+      <label><span id="chLab">投遞管道</span><input name="channel" list="channels" placeholder="104、LinkedIn、內推…"><span class="ch-chips" id="chChips"></span></label>
+      <label>狀態<select name="status" id="statusSel"></select></label>
+      <label>地點<input name="location"></label>
+      <label>薪資<input name="salary" placeholder="例：50–60K"></label>
+      <label><span id="ctLab">聯絡人</span><input name="contact"></label>
+      <label>下一步（面試以外的待辦）<input name="next" placeholder="例：寄作品集、回覆 HR、談薪"></label>
+      <label>下一步日期<input type="date" name="nextDate"></label>
+      <label class="full">職缺連結<input name="link" placeholder="https://"></label>
+      <label class="full">備註<textarea name="note"></textarea></label>
+    </div>
+    <div class="iv-sec">
+      <div class="iv-h">面試紀錄 <span class="sub" style="font-family:var(--sans);font-weight:400;font-size:12px;margin-right:auto;margin-left:10px">排好的面試記在這裡就好，不用再寫到下一步</span><button type="button" id="ivAdd">＋ 新增一輪</button></div>
+      <div id="ivList"></div>
+    </div>
+    </div>
+    <div class="dlg-f">
+      <button type="button" class="ghost" id="delBtn" style="color:var(--tomato)">刪除</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="ghost" id="cancelBtn">取消</button>
+        <button type="submit" class="primary">儲存</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="vdlg">
+  <form method="dialog">
+    <div class="dlg-h" id="vTitle"></div>
+    <div class="dlg-body vd-body" id="vBody"></div>
+    <div class="dlg-f">
+      <button type="button" class="ghost" id="vClose">關閉</button>
+      <button type="button" class="primary" id="vEdit">✎ 編輯</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="bdlg" class="small">
+  <form method="dialog" id="bform">
+    <div class="dlg-h" id="bTitle"></div>
+    <div class="bd-body" id="bBody"></div>
+    <div class="dlg-f">
+      <span></span>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="ghost" id="bCancel">取消</button>
+        <button type="submit" class="primary">套用</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="cdlg">
+  <form method="dialog">
+    <div class="dlg-h">錄取比較</div>
+    <div class="dlg-body cmp-wrap" id="cmpBody"></div>
+    <div class="dlg-f"><span class="sub">點公司名稱可以編輯那筆紀錄。</span><button type="submit" class="primary">關閉</button></div>
+  </form>
+</dialog>
+
+<dialog id="rdlg">
+  <form method="dialog">
+    <div class="dlg-h">從備份還原</div>
+    <div class="dlg-body rd-body" id="rBody"></div>
+    <div class="dlg-f">
+      <button type="button" class="ghost" id="rCancel">取消</button>
+      <button type="button" class="primary" id="rOk">確認還原</button>
+    </div>
+  </form>
+</dialog>
+
+<datalist id="channels"><option>104人力銀行</option><option>1111人力銀行</option><option>LinkedIn</option><option>Cake</option><option>Yourator</option><option>公司官網</option><option>內推</option><option>LinkedIn 私訊</option><option>獵頭</option><option>104 主動邀約</option><option>Email</option><option>電話</option></datalist>
+<datalist id="coList"></datalist>
+<datalist id="catList"></datalist>
+
+<div class="bulk" id="bulk"><div class="bulk-in">
+  <span class="cnt"><b id="bulkN">0</b><span id="bulkCnt">已選 0 筆</span></span>
+  <span class="sep"></span>
+  <select id="bulkStatus" title="把選取的紀錄改成同一個狀態"><option value="">◐ 改狀態</option></select>
+  <button id="bulkCat">🏷 設類別</button>
+  <button id="bulkChannel">⇄ 改管道</button>
+  <button id="bulkNext">→ 設下一步</button>
+  <button id="bulkNote">✎ 加備註</button>
+  <button id="bulkExport">⇩ 匯出</button>
+  <span class="push"></span>
+  <button class="danger" id="bulkDel">🗑 刪除</button>
+  <span class="sep"></span>
+  <button class="x" id="bulkClear" title="取消選取（Esc）">✕ 取消選取</button>
+</div></div>
+<nav class="tabbar" id="tabbar">
+  <button type="button" data-v="table">☰<span>清單</span></button>
+  <button type="button" data-v="kanban">▦<span>看板</span></button>
+  <button type="button" data-v="cal">📅<span>行事曆</span></button>
+  <button type="button" data-v="stats">◔<span>分析</span></button>
+  <button type="button" id="moreBtn">⋯<span>更多</span></button>
+</nav>
+<button type="button" class="fab" id="fab" title="新增投遞">＋</button>
+<dialog id="mdlg" class="small">
+  <form method="dialog">
+    <div class="dlg-h">更多</div>
+    <div class="more-list">
+      <button type="button" data-act="inbound">☎ 新增公司邀約</button>
+      <button type="button" data-act="export">⇩ 備份到 Excel</button>
+      <button type="button" data-act="restore">⇪ 從備份還原</button>
+      <button type="button" data-act="ics">📅 全部面試加入行事曆</button>
+    </div>
+    <div class="dlg-f"><span></span><button type="submit" class="primary">關閉</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastAct" hidden></button></div>
+<div class="errbar" id="errBar" hidden><b>⚠ 網頁出了點問題</b><span id="errMsg"></span><small>請截圖這段訊息傳給我</small><button type="button" onclick="this.parentNode.hidden=true">✕</button></div>
+<script>
+// registered first so it also catches problems in the scripts below
+function showErr(m){const b=document.getElementById('errBar');if(!b)return;document.getElementById('errMsg').textContent=m;b.hidden=false}
+window.addEventListener('error',e=>showErr(`${e.message||'未知錯誤'}${e.lineno?`（${(e.filename||'').split('/').pop()} 第 ${e.lineno} 行）`:''}`));
+window.addEventListener('unhandledrejection',e=>showErr(String(e.reason&&e.reason.message||e.reason)));
+</script>
+<div class="tip" id="tip"></div>
+
+<script src="core.js"></script>
+<script src="io.js"></script>
+<script src="views.js"></script>
+<script src="board.js"></script>
+<script src="cal.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
