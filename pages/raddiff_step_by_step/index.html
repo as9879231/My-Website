@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一步一步讀懂 RadDiff Agent</title>
+<script src="https://artifactcdn.diabrowser.engineering/ajax/libs/Chart.js/chart.umd.js"></script>
+<style>
+:root{
+  --paper:#eef2f4; --card:#ffffff; --ink:#0f2233; --muted:#5b6b78; --line:#cfd8de;
+  --accent:#ff5a1f; --ok:#12936f; --warn:#d98a00; --bad:#c62f2f; --soft:#e3eaee;
+  --serif:"Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",Georgia,serif;
+  --sans:"Microsoft JhengHei","PingFang TC","Noto Sans TC","Segoe UI",sans-serif;
+  --mono:Consolas,"Cascadia Mono","SF Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.75}
+body{background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;background-attachment:fixed;background-color:var(--paper)}
+body::before{content:"";position:fixed;inset:0;background:rgba(238,242,244,.86);pointer-events:none;z-index:0}
+.app{position:relative;z-index:1;display:grid;grid-template-columns:290px minmax(0,1fr);min-height:100vh}
+/* rail */
+.rail{position:sticky;top:0;height:100vh;overflow:auto;padding:28px 18px 70px;border-right:1.5px solid var(--ink);background:rgba(255,255,255,.55)}
+.brand{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
+.brand-title{font-family:var(--serif);font-size:26px;line-height:1.2;margin:6px 0 20px}
+.brand-title em{font-style:normal;color:var(--accent)}
+.rail ol{list-style:none;margin:0;padding:0}
+.rail li{margin:0}
+.rail button{all:unset;cursor:pointer;display:grid;grid-template-columns:38px 1fr;gap:6px;width:100%;padding:8px 8px;border-radius:8px;font-size:15px;line-height:1.4;color:var(--muted)}
+.rail button .n{font-family:var(--mono);font-size:13px;padding-top:1px}
+.rail button:hover{background:var(--soft);color:var(--ink)}
+.rail button.on{background:var(--ink);color:#fff}
+.rail button.done .n::after{content:" ✓";color:var(--ok)}
+.rail .group{font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--accent);margin:16px 8px 4px;text-transform:uppercase}
+/* stage */
+.stage{padding:34px 56px 120px;max-width:1040px}
+.topbar{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+.progress{flex:1;height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .4s ease}
+.count{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.step{display:none;animation:rise .45s ease both}
+.step.on{display:block}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.kicker{font-family:var(--mono);font-size:13px;letter-spacing:2px;color:var(--accent);text-transform:uppercase}
+.step h2{font-family:var(--serif);font-weight:400;font-size:40px;line-height:1.25;margin:6px 0 14px}
+.lead{font-size:20px;line-height:1.7;margin:0 0 22px}
+.step h3{font-family:var(--serif);font-weight:400;font-size:24px;margin:30px 0 10px}
+.card{background:var(--card);border:1.5px solid var(--ink);border-radius:14px;padding:22px 26px;margin:18px 0;box-shadow:5px 5px 0 var(--ink)}
+.card.flat{box-shadow:none;border-color:var(--line)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.grid2 .card,.grid3 .card{margin:0}
+.term{display:inline-block;font-family:var(--mono);font-size:14px;background:var(--ink);color:#fff;padding:1px 8px;border-radius:4px;margin-right:4px}
+.mono{font-family:var(--mono)}
+.hl{background:linear-gradient(transparent 58%,rgba(255,90,31,.28) 58%)}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)} .mut{color:var(--muted)}
+ul.clean{padding-left:20px;margin:8px 0} ul.clean li{margin:4px 0}
+details.orig{margin:22px 0;border-left:3px solid var(--line);padding:4px 0 4px 16px}
+details.orig summary{cursor:pointer;font-family:var(--mono);font-size:13px;letter-spacing:1px;color:var(--muted)}
+details.orig blockquote{margin:10px 0 0;font-family:Georgia,serif;font-size:16px;color:#334;font-style:italic}
+.gloss{display:grid;grid-template-columns:150px 1fr;gap:6px 18px;margin:10px 0}
+.gloss dt{font-family:var(--mono);font-size:14px;color:var(--accent);padding-top:3px}
+.gloss dd{margin:0}
+table.t{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+table.t th{text-align:left;font-weight:400;color:var(--muted);font-family:var(--mono);font-size:12px;letter-spacing:1px;border-bottom:1.5px solid var(--ink);padding:6px 8px}
+table.t td{padding:7px 8px;border-bottom:1px solid var(--line)}
+table.t tr.me td{background:rgba(255,90,31,.1)}
+table.t td.best{color:var(--accent)}
+.btn{all:unset;cursor:pointer;display:inline-block;padding:9px 18px;border:1.5px solid var(--ink);border-radius:999px;font-size:15px;background:#fff;transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn.dark{background:var(--ink);color:#fff}
+.btn.sm{padding:5px 12px;font-size:13px}
+.nav{display:flex;justify-content:space-between;margin-top:40px;padding-top:20px;border-top:1.5px dashed var(--line)}
+.quiz{margin:26px 0 0}
+.quiz .q{font-size:18px;margin-bottom:10px}
+.quiz .opts{display:flex;flex-direction:column;gap:8px}
+.quiz .opts button{all:unset;cursor:pointer;padding:10px 16px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+.quiz .opts button:hover{border-color:var(--ink)}
+.quiz .opts button.right{border-color:var(--ok);background:rgba(18,147,111,.08)}
+.quiz .opts button.wrong{border-color:var(--bad);background:rgba(198,47,47,.06)}
+.quiz .why{display:none;margin-top:10px;font-size:16px;color:var(--muted)}
+.quiz.answered .why{display:block}
+.xr-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:10px 0 6px}
+.xr{margin:0}
+.xr figcaption{font-size:14px;margin-top:6px;font-family:var(--mono)}
+.xr-img{position:relative;height:220px;border-radius:12px;background:radial-gradient(ellipse at 50% 45%,#5a6670 0,#2a333a 55%,#11171b 100%);overflow:hidden}
+.lung{position:absolute;top:14%;width:31%;height:72%;background:#0a0e11;border-radius:48% 48% 30% 30%;overflow:hidden;box-shadow:0 0 14px rgba(0,0,0,.6) inset}
+.lung.l{left:15%}.lung.r{right:15%}
+.heart{position:absolute;left:44%;width:24%;top:46%;height:36%;background:rgba(220,228,233,.55);border-radius:50% 50% 45% 45%;filter:blur(3px)}
+.fluid{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(to top,rgba(236,241,244,.95),rgba(236,241,244,.7) 70%,rgba(236,241,244,0));border-radius:0 0 30% 30%}
+.fluid.small{height:14%}.fluid.moderate{height:42%}
+.arrow{position:absolute;left:4%;bottom:12%;font-size:12px;font-family:var(--mono);color:#fff;background:var(--accent);padding:2px 6px;border-radius:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{all:unset;cursor:pointer;padding:6px 14px;border:1.5px solid var(--ink);border-radius:999px;font-size:15px;background:#fff}
+.chip.on{background:var(--ink);color:#fff}
+.walk .stage-box{opacity:.25;transition:opacity .3s;margin:10px 0;padding:14px 18px;border-radius:10px;border:1.5px dashed var(--line);background:#fff}
+.walk .stage-box.show{opacity:1;border-style:solid;border-color:var(--ink)}
+.tag{display:inline-block;font-family:var(--mono);font-size:12px;padding:1px 8px;border-radius:4px;margin-left:6px}
+.tag.ok{background:rgba(18,147,111,.14)} .tag.warn{background:rgba(217,138,0,.16)} .tag.bad{background:rgba(198,47,47,.12)}
+.slider-row{display:grid;grid-template-columns:200px 1fr 50px;align-items:center;gap:14px;margin:10px 0}
+.slider-row input{width:100%;accent-color:var(--accent)}
+.big-out{font-family:var(--serif);font-size:44px;line-height:1.1}
+.code{font-family:var(--mono);font-size:14px;background:#0f2233;color:#d9e6ee;border-radius:12px;padding:18px 20px;white-space:pre-wrap;line-height:1.6;overflow:auto}
+.code .k{color:#ff9a6b} .code .c{color:#7f97a8}
+.traj{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.tr-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:14px 18px;border-radius:12px;border:1.5px solid var(--line);background:#fff}
+.tr-row.bot{border-color:var(--ink)}
+.tr-row.tool{background:var(--soft)}
+.tr-row .who{margin:0;font-size:14px;color:var(--accent);line-height:1.5}
+.tr-row.user .who{color:var(--muted)}
+.tr-row .zh{margin:0;font-size:17px}
+.tr-row .en{margin:4px 0 0;font-family:var(--mono);font-size:13px;color:var(--muted)}
+@media (max-width:880px){.tr-row{grid-template-columns:1fr;gap:4px}}
+.matrix{border-collapse:collapse;font-family:var(--mono);font-size:14px}
+.matrix th{font-weight:400;color:var(--muted);font-size:12px;padding:4px 6px}
+.matrix td{width:70px;height:42px;text-align:center;cursor:pointer;border:2px solid var(--paper);transition:transform .12s}
+.matrix td:hover{transform:scale(1.08)}
+.matrix td.sel{outline:3px solid var(--accent)}
+.matrix td.rh{cursor:default;background:none;color:var(--muted);font-size:12px;text-align:right;padding-right:8px;width:80px}
+select{font:inherit;font-size:15px;padding:5px 8px;border:1.5px solid var(--ink);border-radius:8px;background:#fff}
+.chart-wrap{position:relative;width:100%;height:340px}
+.formula{font-family:var(--serif);font-size:30px;margin:10px 0}
+@media (max-width:880px){.app{grid-template-columns:1fr}.rail{position:relative;height:auto}.stage{padding:24px 20px 100px}.grid2,.grid3{grid-template-columns:1fr}}
+@media print{.rail,.nav,.topbar{display:none}.app{display:block}.step{display:block!important;page-break-after:always}body::before{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">ICASSP 2027 · #16701</div>
+    <div class="brand-title">一步一步讀懂<br><em>RadDiff-Agent</em></div>
+    <ol id="railList"></ol>
+  </aside>
+  <main class="stage">
+    <div class="topbar"><div class="progress"><i id="bar"></i></div><span class="count" id="count"></span></div>
+<section class="step" data-title="這篇一句話" data-group="開始">
+  <div class="kicker">Step 00 · 地圖</div>
+  <h2>先看全貌：這篇論文做了兩件事</h2>
+  <p class="lead">它教一個<span class="hl">很小的 AI 模型</span>比較病人前後兩張胸部 X 光，回答「哪裡變了」。模型可以去問三個工具，但要學會<span class="hl">判斷工具的話能不能信</span>。另外，作者設計了一個新的評分方式，分得出「漏講」、「多講」和「方向講反」三種錯，其中把變好講成變壞（或反過來）扣最重。</p>
+  <div class="grid2">
+    <div class="card"><div class="kicker">貢獻 1 · 方法</div><h3 style="margin-top:6px">RadDiff-Agent</h3><p>一個會「選工具、驗證工具、只採用可信證據」的模型。關鍵在於訓練資料怎麼做（Step 06 到 08）。</p></div>
+    <div class="card"><div class="kicker">貢獻 2 · 評估</div><h3 style="margin-top:6px">RadCT-WSS</h3><p>一個新指標，把答案拆成「病灶 + 變化狀態」再比對，方向講反扣最重（Step 09 到 10）。</p></div>
+  </div>
+  <h3>這份導讀怎麼走</h3>
+  <ul class="clean">
+    <li><b>背景</b>（01 到 03）：任務是什麼、資料集長怎樣、之前的方法缺什麼。</li>
+    <li><b>方法</b>（04 到 08）：三個工具、推理流程、訓練資料怎麼做、訓練設定。</li>
+    <li><b>評估</b>（09 到 11）：為什麼需要新指標、它怎麼算、還用了哪些舊指標。</li>
+    <li><b>結果</b>（12 到 14）：主表、工具使用分析、標籤抽取器的一致性。</li>
+    <li><b>收尾</b>（15）：總結和自我測驗。</li>
+  </ul>
+  <p class="mut">Step 01、05、06、09、10、12、15 有互動元件可以玩。每一步最下面都可以展開論文原文對照。用鍵盤 ← → 也能翻頁。</p>
+  <details class="orig"><summary>論文原文 · 摘要重點</summary><blockquote>"we propose RadDiff-Agent, a tool-augmented model trained with utility-guided trajectories to explicitly supervise tool invocation, evidence verification, and selective acceptance across disease classification, abnormality detection, and similar-case retrieval ... we further introduce RadCT-WSS, a temporal consistency metric ... On MIMIC-Diff-VQA, RadDiff-Agent improves Macro-F1 from 0.319 to 0.377 and RadCT-WSS from −0.289 to −0.268 over standard supervised fine-tuning."</blockquote></details>
+</section>
+
+<section class="step" data-title="任務：長期比較 X 光" data-group="背景">
+  <div class="kicker">Step 01 · 背景</div>
+  <h2>醫生怎麼看 X 光？他會拿上次的來比</h2>
+  <p class="lead">放射科醫師判讀時，會把<b>上次</b>（Prior）和<b>這次</b>（Current）的胸部 X 光並排比較。這叫做<span class="term">longitudinal</span>長期／縱向比較。重點不是「有什麼病」，而是「<span class="hl">病變成怎樣</span>」。</p>
+  <div class="xr-pair">
+    <figure class="xr"><div class="xr-img"><i class="lung l"><b class="fluid small"></b></i><i class="lung r"></i><i class="heart"></i></div><figcaption>PRIOR · 上次：右肺底部有<b>少量</b>積水</figcaption></figure>
+    <figure class="xr"><div class="xr-img"><i class="lung l"><b class="fluid moderate"></b></i><i class="lung r"></i><i class="heart"></i><span class="arrow">積水變多</span></div><figcaption>CURRENT · 這次：積水增加到<b>中量</b></figcaption></figure>
+  </div>
+  <p class="mut" style="font-size:14px">示意圖，不是真的 X 光。肺裡充滿空氣，在 X 光上偏黑；肋膜積水是積在肺外面、肋膜腔裡的液體，看起來偏白，拍照時通常會沉在胸腔底部。X 光的慣例是病人面對你，所以<b>病人的右肺在畫面左邊</b>。「少量變中量」用的是論文圖 1 那題的答案；畫在右邊是配合題目問的「右肺區域」。</p>
+  <h3>五種變化狀態（點點看）</h3>
+  <div class="chips" id="stateChips">
+    <button class="chip" data-s="new">新出現 New</button>
+    <button class="chip" data-s="worse">惡化 Worsened</button>
+    <button class="chip" data-s="better">改善 Improved</button>
+    <button class="chip" data-s="gone">消失 Disappeared</button>
+    <button class="chip" data-s="stable">穩定 Stable</button>
+  </div>
+  <div class="card flat" id="stateOut" style="min-height:90px"><span class="mut">點一個狀態，看它的意思和例句。</span></div>
+  <p>醫生要做三件事：<b>認出異常</b>、<b>把兩張圖的同一個異常對起來</b>、<b>判斷它變了多少</b>。這三件事都要做對，答案才會對。</p>
+  <details class="orig"><summary>論文原文 · Introduction</summary><blockquote>"Radiologists compare current and prior chest radiographs to determine whether clinical findings are new, worsened, improved, resolved, or stable. This requires recognizing abnormalities, associating findings across examinations, and determining their temporal changes."</blockquote></details>
+</section>
+
+<section class="step" data-title="資料集 MIMIC-Diff-VQA" data-group="背景">
+  <div class="kicker">Step 02 · 資料集</div>
+  <h2>把醫生的工作變成「看圖問答」考題</h2>
+  <p class="lead"><span class="term">VQA</span>Visual Question Answering，看圖回答問題。<span class="term">Diff</span>是「差異」，所以 <b>Diff VQA</b> 就是「看兩張圖，回答差在哪」。</p>
+  <div class="card">
+    <div class="kicker">一題長這樣</div>
+    <p class="mono" style="margin:8px 0">輸入：I<sub>p</sub>（上次 X 光）＋ I<sub>c</sub>（這次 X 光）＋ q（問題）</p>
+    <p class="mono" style="margin:0">輸出：a（文字答案）</p>
+    <hr style="border:none;border-top:1px dashed var(--line);margin:14px 0">
+    <p style="margin:0">q：<i>what has changed in the right lung area?</i>（右肺區域有什麼變化？）<br>a：<i>the level of pleural effusion has changed from small to moderate.</i>（肋膜積水從少量變成中量。）</p>
+  </div>
+  <h3>資料規模</h3>
+  <table class="t">
+    <thead><tr><th>切分</th><th>題數</th><th>用途</th></tr></thead>
+    <tbody>
+      <tr><td>訓練 train</td><td class="mono">131,563</td><td>拿來教模型</td></tr>
+      <tr><td>驗證 validation</td><td class="mono">16,372</td><td>訓練中檢查、調參數</td></tr>
+      <tr><td>測試 test</td><td class="mono">16,389</td><td>最後考試，論文所有結果都在這裡算</td></tr>
+    </tbody>
+  </table>
+  <p>資料來源是 <b>MIMIC-CXR</b>，一個公開的大型胸部 X 光資料庫，每張圖都附有醫師寫的報告。MIMIC-Diff-VQA 用的是同一位病人的前後兩張 X 光（問答怎麼產生，這篇論文沒有細講）。這個資料集是 2023 年 KDD 的論文提出的，那篇論文的方法叫 <b>EKAID</b>，在這篇是比較對象之一。</p>
+  <details class="orig"><summary>論文原文 · 3.1 Task Definition / 4.1 Setup</summary><blockquote>"Given a prior chest X-ray I<sup>p</sup>, a current x-ray I<sup>c</sup>, and a comparison question q, RadDiff-Agent generates an answer a describing the relevant clinical changes." / "We use the standard MIMIC-Diff-VQA split, containing 131,563 training, 16,372 validation, and 16,389 test examples."</blockquote></details>
+</section>
+
+<section class="step" data-title="之前的方法缺什麼" data-group="背景">
+  <div class="kicker">Step 03 · 相關研究</div>
+  <h2>之前的人怎麼做？缺了哪一塊？</h2>
+  <p class="lead">作者把相關研究分成兩條路線，這篇論文剛好站在兩條路線的交會點。</p>
+  <div class="grid2">
+    <div class="card flat">
+      <div class="kicker">路線 A · 長期放射影像理解</div>
+      <ul class="clean">
+        <li><b>EKAID</b>：加入專家知識做時間推理，也就是提出資料集的那篇。</li>
+        <li><b>PLURAL</b>：先用一般圖片、再用前後對照的醫學圖片，分階段預訓練。</li>
+        <li><b>Libra</b>：整合前後兩張影像做放射分析。</li>
+        <li><b>DAMON</b>：會注意差異的多模態大型語言模型。</li>
+        <li><b>Vision encoder-decoder</b>：專門為差異問答設計的影像編碼解碼架構。</li>
+      </ul>
+      <p style="margin-bottom:0"><b>共同點</b>：都在改進「怎麼把手上的資訊編碼、推理」。<b>缺的</b>：模型不會主動去找額外證據。</p>
+    </div>
+    <div class="card flat">
+      <div class="kicker">路線 B · 會用工具的模型</div>
+      <ul class="clean">
+        <li><b>ReAct</b>：思考和行動交錯進行，例如想一下、查一下、再想。</li>
+        <li><b>Toolformer</b>：模型自己學會什麼時候該呼叫外部 API。</li>
+      </ul>
+      <p style="margin-bottom:0"><b>問題</b>：在放射科，工具的輸出可能有雜訊、不完整、甚至互相矛盾。<b>無差別地呼叫工具反而有害</b>。</p>
+    </div>
+  </div>
+  <div class="card">
+    <div class="kicker">這篇的切入點</div>
+    <p style="margin-bottom:0">讓一個<b>小型 VLM</b> 自己決定三件事：<span class="hl">要不要</span>額外證據、<span class="hl">問哪個</span>來源、<span class="hl">怎麼採用</span>回來的證據。</p>
+  </div>
+  <dl class="gloss">
+    <dt>VLM</dt><dd>Vision-Language Model，視覺語言模型。能同時看圖和處理文字的 AI，例如這篇用的 Qwen3-VL。</dd>
+    <dt>2B</dt><dd>20 億個參數。現在動輒幾百億參數的模型很常見，2B 算很小。</dd>
+  </dl>
+  <details class="orig"><summary>論文原文 · 2. Related Work</summary><blockquote>"existing methods predominantly improve how longitudinal evidence is encoded and reasoned over when the relevant inputs are already available. Our work considers a complementary problem: enabling a compact VLM to determine whether additional evidence is needed, which heterogeneous source should be queried, and how the retrieved evidence should be incorporated for reliable reasoning."</blockquote></details>
+</section>
+<section class="step" data-title="三個工具" data-group="方法">
+  <div class="kicker">Step 04 · 工具</div>
+  <h2>模型可以問三個「助理」</h2>
+  <p class="lead">把模型想成一位實習醫師，旁邊有三位助理。論文寫成 <span class="mono">T = {t<sub>cls</sub>, t<sub>det</sub>, t<sub>ret</sub>}</span>。</p>
+  <div class="grid3">
+    <div class="card"><div class="kicker">t_cls · 分類</div><h3 style="margin-top:6px">疾病機率</h3><p>分別算前後兩張圖「有某種病」的機率，看機率怎麼變，提出候選變化。</p><p class="mono mut" style="font-size:14px;margin:0">肋膜積水 0.70 → 0.86<br>差 +0.16 → 可能惡化或新出現</p></div>
+    <div class="card"><div class="kicker">t_det · 偵測</div><h3 style="margin-top:6px">定位異常</h3><p>在兩張圖上找出異常的位置，提供「哪裡有東西」的證據。</p><p class="mono mut" style="font-size:14px;margin:0">測試時只用了 2.9%</p></div>
+    <div class="card"><div class="kicker">t_ret · 檢索</div><h3 style="margin-top:6px">相似病例</h3><p>找出前後變化很像的舊病例，把當時的變化描述拿回來參考。</p><p class="mono mut" style="font-size:14px;margin:0">測試時最常用，57.8%</p></div>
+  </div>
+  <h3>為什麼工具會出錯？</h3>
+  <ul class="clean">
+    <li><b>不同問題要不同證據</b>：某個工具對這題有用，換一題可能就沒用。</li>
+    <li><b>工具結果可能不完整、不正確，或跟這個病人的狀況不符。</b></li>
+    <li><b>相似病例不一定同方向</b>：長得像的病例可能是改善，你的病人卻是惡化。</li>
+    <li><b>偵測器會誤報</b>：回報影像上根本沒有的異常。</li>
+  </ul>
+  <div class="card flat"><b>注意：</b>論文<b>沒有交代</b>這三個工具是用什麼模型做的、在哪些資料上訓練、準確度多少。被問到時，可以直接說「論文沒寫」。</div>
+  <details class="orig"><summary>論文原文 · 3.1</summary><blockquote>"The classification tool t<sub>cls</sub> compares disease probabilities across examinations to propose candidate changes. The detection tool t<sub>det</sub> provides localized abnormality findings from both images. The retrieval tool t<sub>ret</sub> returns change descriptions from similar longitudinal cases for reference."</blockquote></details>
+</section>
+
+<section class="step" data-title="推理流程" data-group="方法">
+  <div class="kicker">Step 05 · 推理（考試時）</div>
+  <h2>一題從頭到尾怎麼跑？按按鈕一步一步看</h2>
+  <p class="lead">推理分兩步。<b>第一步</b>：模型挑一組工具 S ⊆ T，也可以是空集合，也就是不用工具、直接回答。<b>第二步</b>：模型看工具回傳的結果，寫出驗證，再寫最終答案。</p>
+  <div class="walk" id="walk">
+    <div class="stage-box show" data-i="0"><b>① 輸入</b>：上次 X 光、這次 X 光，問題「右肺區域有什麼變化？」</div>
+    <div class="stage-box" data-i="1"><b>② 選工具</b>：模型先想一下 <span class="mono">&lt;think&gt;我應該檢查肋膜積水⋯&lt;/think&gt;</span>，決定呼叫 <span class="mono">[classify]</span>。偵測和檢索都沒選。</div>
+    <div class="stage-box" data-i="2"><b>③ 工具回傳</b>：<span class="mono">心臟肥大 0.64→0.82（+0.18）可能惡化或新出現；肋膜積水 0.70→0.86（+0.16）可能惡化或新出現</span></div>
+    <div class="stage-box" data-i="3"><b>④ 驗證</b>：肋膜積水惡化 <span class="tag ok">支持 Supported</span>　心臟肥大惡化 <span class="tag warn">要小心 Caution</span></div>
+    <div class="stage-box" data-i="4"><b>⑤ 回答</b>：「肋膜積水從少量變成中量。」只用了被支持的證據，心臟肥大沒寫進去。</div>
+  </div>
+  <p><button class="btn dark sm" id="walkNext">下一個階段</button> <button class="btn sm" id="walkReset">重來</button></p>
+  <p class="mut" style="font-size:14px">這個例子出自論文圖 1。圖說寫明它是一筆<b>真實的訓練樣本</b>，而且圖中的回答<b>是資料集的標準答案</b>，用來示範流程長怎樣，不是模型在測試集上的實際輸出。<span class="mono">&lt;think&gt;</span> 那句出自圖 1(b) 的訓練軌跡。</p>
+  <div class="card flat"><b>重點：</b>工具說兩件事都「變嚴重」，數字差不多（+0.18 和 +0.16），但示範只採用一件。所以<b>判斷不是單看數字大小</b>。論文說模型推理時是拿工具結果「對照原本的圖片和問題」來驗證，但沒有說明它具體憑什麼判斷心臟肥大要小心。在這筆訓練示範裡，心臟肥大被標成「要小心」，是因為這題的標準答案沒有提到它（Step 07）。另外，<b>考試時模型完全看不到標準答案</b>。</div>
+  <details class="orig"><summary>論文原文 · 3.1</summary><blockquote>"First, the controller selects a tool subset S ⊆ T based on the images and question. The selected tools are executed, and their outputs are returned as structured observations. Second, the controller generates verification of the returned findings against the original inputs, followed by a final answer that selectively incorporates the evidence. When S = ∅, the model answers directly. No reference answer is available during inference."</blockquote></details>
+</section>
+
+<section class="step" data-title="效用分數：要不要用工具" data-group="方法">
+  <div class="kicker">Step 06 · 訓練資料（一）</div>
+  <h2>難題：沒人告訴模型「這題該用哪個工具」</h2>
+  <p class="lead">資料集只有題目和答案。作者要自己做出「示範」，教模型什麼時候該用工具。做法是<span class="hl">先讓工具跑一次，再拿結果跟標準答案比對、打分數</span>。</p>
+  <h3>分類和偵測工具：效用分數</h3>
+  <p class="formula">s<sub>t</sub> = α·A<sub>t</sub> − β·R<sub>t</sub> − γ·M<sub>t</sub>　選用條件：s<sub>t</sub> &gt; τ<sub>t</sub></p>
+  <dl class="gloss">
+    <dt>A（supported）</dt><dd>工具提出、標準答案<b>也有</b>的發現，也就是講對的。α = <b>2.0</b></dd>
+    <dt>R（unsupported）</dt><dd>工具提出、標準答案<b>沒有</b>的發現，也就是多講、可能是亂講。β = <b>1.5</b></dd>
+    <dt>M（missed）</dt><dd>標準答案有、工具<b>漏掉</b>的變化。γ = <b>0.3</b></dd>
+    <dt>τ（門檻）</dt><dd>分類和偵測都是 <b>0.3</b></dd>
+  </dl>
+  <div class="card">
+    <div class="kicker">動手算算看</div>
+    <div class="slider-row"><label>A 講對的數量</label><input type="range" min="0" max="5" value="1" id="sA"><span class="mono" id="vA">1</span></div>
+    <div class="slider-row"><label>R 多講的數量</label><input type="range" min="0" max="5" value="1" id="sR"><span class="mono" id="vR">1</span></div>
+    <div class="slider-row"><label>M 漏掉的數量</label><input type="range" min="0" max="5" value="0" id="sM"><span class="mono" id="vM">0</span></div>
+    <p style="margin:14px 0 4px">s = <span class="big-out" id="sOut">0.50</span>　<span id="sVerdict"></span></p>
+    <p class="mut" style="margin:0">預設值就是論文圖 1 的例子：1 個講對（積水）、1 個多講（心臟）、0 個漏掉，算出 2.0 − 1.5 = 0.5 &gt; 0.3，所以選用分類工具。</p>
+  </div>
+  <h3>為什麼權重這樣設？（論文沒解釋，以下是推論）</h3>
+  <ul class="clean">
+    <li><b>多講扣 1.5，漏掉只扣 0.3</b>：可能是因為誤導比沒幫上忙更糟。工具亂講會把答案帶偏，漏掉頂多是沒幫上忙。</li>
+    <li><b>講對加 2.0</b>：比多講扣的 1.5 多一點，所以一對一錯仍然值得用。錯的那條可以留給驗證步驟濾掉。</li>
+    <li>試試看：A=1、R=2 → 2.0 − 3.0 = −1.0，不用。A=0、M=3 → −0.9，不用。</li>
+  </ul>
+  <h3>檢索工具：Jaccard 相似度</h3>
+  <p>檢索工具不算效用分數，改成比較<b>排名第一的相似病例</b>和標準答案「提到的病灶集合」有多像。<span class="mono">J = |交集| ÷ |聯集|</span>，大於 <b>1/6 ≈ 0.167</b> 就選用。點下面的病灶，切換它是否出現在兩邊：</p>
+  <div class="card flat">
+    <table class="t" id="jacTable"><thead><tr><th>病灶</th><th>標準答案提到</th><th>檢索結果提到</th></tr></thead><tbody></tbody></table>
+    <p style="margin:6px 0 0">J = <span class="mono" id="jacOut"></span>　<span id="jacVerdict"></span></p>
+  </div>
+  <p class="mut">如果三個工具都沒過門檻，這題的示範就是「不用工具，直接回答」。</p>
+  <details class="orig"><summary>論文原文 · 3.2 / 4.1</summary><blockquote>"For classification and detection, candidate findings are matched against reference clinical changes to obtain supported findings A<sub>t</sub>, unsupported findings R<sub>t</sub>, and missed changes M<sub>t</sub> ... tool t is selected when s<sub>t</sub> &gt; τ<sub>t</sub>. For retrieval, we compute the Jaccard similarity J between entity sets from the top-ranked retrieved answer and the reference, selecting retrieval when J &gt; τ<sub>ret</sub>. If no criterion is satisfied, no tool is selected." / "Tool-scoring weights are (α, β, γ) = (2.0, 1.5, 0.3). Selection thresholds are 0.3 for classification and detection and 1/6 for retrieval."</blockquote></details>
+</section>
+<section class="step" data-title="驗證監督與示範軌跡" data-group="方法">
+  <div class="kicker">Step 07 · 訓練資料（二）</div>
+  <h2>教模型「哪句該信」，再組成一整段示範</h2>
+  <p class="lead">選好工具後，還要教模型怎麼驗證。做法一樣是<b>逐條比對標準答案</b>：工具說的某個發現，標準答案有提到就標「接受」，沒提到就標「拒絕／要小心」。</p>
+  <p>這樣模型學到的是「<span class="hl">有選擇地用工具證據</span>」，而不是工具說什麼都照抄。作者特別強調，<b>被接受和被拒絕的證據都會保留在示範裡</b>，讓模型看到拒絕的例子。</p>
+  <h3>一條完整的示範軌跡（trajectory）</h3>
+  <p>軌跡就是一整段「示範對話」，模型要學著照樣寫出來。<b>它不是程式碼</b>，是論文圖 1(b) 裡的一段文字。作者用 <span class="mono">&lt;think&gt;</span>、<span class="mono">&lt;verify&gt;</span> 這類<b>標籤</b>把對話切成幾段，讓模型知道每一段該寫什麼。下面逐段翻成中文：</p>
+  <div class="traj">
+    <div class="tr-row user"><p class="who">使用者（題目）</p><div><p class="zh">給兩張 X 光，問：右肺區域有什麼變化？</p><p class="en">&lt;image&gt;&lt;image&gt; Question: what has changed in the right lung area?</p></div></div>
+    <div class="tr-row bot"><p class="who">模型 · 思考<br><span class="mono">&lt;think&gt;</span></p><div><p class="zh">我應該檢查肋膜積水⋯</p><p class="en">I should check pleural effusion …</p></div></div>
+    <div class="tr-row bot"><p class="who">模型 · 呼叫工具<br><span class="mono">&lt;tool_call&gt;</span></p><div><p class="zh">呼叫分類工具。</p><p class="en">[classify]</p></div></div>
+    <div class="tr-row tool"><p class="who">工具回傳<br><span class="mono">&lt;observation&gt;</span></p><div><p class="zh">心臟肥大：機率增加 0.18，可能惡化或新出現。<br>肋膜積水：機率增加 0.16，可能惡化或新出現。</p><p class="en">cardiomegaly: … delta=+0.18 -&gt; likely worsened/new<br>pleural effusion: … delta=+0.16 -&gt; likely worsened/new</p></div></div>
+    <div class="tr-row bot"><p class="who">模型 · 驗證<br><span class="mono">&lt;verify&gt;</span></p><div><p class="zh">肋膜積水惡化或出現了。⋯心臟肥大惡化或出現，這點要小心。</p><p class="en">… pleural effusion has worsened or appeared. … cardiomegaly worsened or appeared, which requires caution.</p></div></div>
+    <div class="tr-row bot"><p class="who">模型 · 回答<br><span class="mono">&lt;answer&gt;</span></p><div><p class="zh">肋膜積水從少量變成中量。</p><p class="en">the level of pleural effusion has changed from small to moderate.</p></div></div>
+  </div>
+  <p class="mut" style="font-size:14px">灰色小字是論文原文。「…」是論文自己省略的部分，圖說寫明這是節錄版。</p>
+  <h3>每一段由誰監督？</h3>
+  <table class="t">
+    <thead><tr><th>軌跡中的部分</th><th>正確答案從哪來</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">&lt;tool_call&gt;</td><td>Step 06 的效用分數決定的工具組合</td></tr>
+      <tr><td class="mono">&lt;verify&gt;</td><td>逐條比對標準答案，決定接受或拒絕</td></tr>
+      <tr><td class="mono">&lt;answer&gt;</td><td>資料集原本的標準答案</td></tr>
+    </tbody>
+  </table>
+  <p>不用工具的題目，軌跡就只有「問題 → 答案」。最後總共做出 <b>220,982 條</b>工具使用軌跡。它比訓練題數 131,563 多，論文沒有說明原因。</p>
+  <div class="card"><b>最容易被問的問題：</b>「訓練時用到標準答案，算不算作弊？」<br><b>不算。</b>標準答案只用來<b>產生示範資料</b>，就像老師用答案卷出練習題。考試時模型只看得到圖片、問題和工具結果。</div>
+  <details class="orig"><summary>論文原文 · 3.2</summary><blockquote>"Reference matching determines which returned findings should be accepted or rejected, explicitly teaching the model to selectively use tool evidence rather than indiscriminately trust tool outputs. Finally, each training trajectory follows tool call → observation → verification → answer. Tool selection supervises invocation, finding-level matching supervises verification, and the reference answer supervises the final response. No-tool trajectories directly generate the answer. Importantly, reference answers are used only to construct training supervision."</blockquote></details>
+</section>
+
+<section class="step" data-title="訓練設定" data-group="方法">
+  <div class="kicker">Step 08 · 訓練細節</div>
+  <h2>兩階段訓練：先學答題，再學用工具</h2>
+  <div class="grid2">
+    <div class="card"><div class="kicker">第一階段</div><h3 style="margin-top:6px">一般問答微調</h3><p style="margin:0">從 <b>Qwen3-VL-2B-Instruct</b> 開始，用原本的問答資料訓練，讓模型先會回答這類題目。表格裡的「ordinary SFT」基準應該就是這一步的結果，但論文沒有明講。</p></div>
+    <div class="card"><div class="kicker">第二階段</div><h3 style="margin-top:6px">工具軌跡訓練</h3><p style="margin:0">用 220,982 條軌跡繼續訓練。<b>凍結</b>視覺編碼器和多模態投影層，只用 <b>LoRA</b> 調整語言模型。</p></div>
+  </div>
+  <h3>超參數，一個一個解釋</h3>
+  <table class="t">
+    <thead><tr><th>設定</th><th>數值</th><th>白話意思</th></tr></thead>
+    <tbody>
+      <tr><td>LoRA rank</td><td class="mono">16</td><td>不改整個模型，只在旁邊加一小組可訓練的參數。rank 越小，加的參數越少。</td></tr>
+      <tr><td>凍結部分</td><td class="mono">vision encoder + projector</td><td>「看圖」和「把圖轉給語言模型」的部分固定不動，只教它怎麼推理和寫字。</td></tr>
+      <tr><td>序列長度</td><td class="mono">3,072</td><td>一條示範最多 3,072 個 token，包含圖片、問題、工具結果和答案。</td></tr>
+      <tr><td>Batch size</td><td class="mono">4</td><td>一次餵 4 條示範。</td></tr>
+      <tr><td>梯度累積</td><td class="mono">2</td><td>累積 2 次再更新一次。如果只用一張 GPU，等效一次看 8 條；論文沒寫用了幾張 GPU。</td></tr>
+      <tr><td>學習率</td><td class="mono">3×10⁻⁵，cosine decay</td><td>每次調整的幅度。cosine 代表前期調得多，後期越來越細。</td></tr>
+      <tr><td>Epoch</td><td class="mono">3</td><td>全部資料看 3 遍。</td></tr>
+      <tr><td>推理解碼</td><td class="mono">deterministic</td><td>不隨機，同一題每次都輸出一樣的答案。</td></tr>
+    </tbody>
+  </table>
+  <dl class="gloss">
+    <dt>SFT</dt><dd>Supervised Fine-Tuning，監督式微調。給模型看「題目＋正確答案」，讓它模仿。</dd>
+    <dt>Instruct</dt><dd>已經被調教成會聽指令、會對話的版本。</dd>
+  </dl>
+  <p class="mut">論文把這些超參數寫在「第二階段」那句後面，看不出第一階段是不是用一樣的設定。</p>
+  <details class="orig"><summary>論文原文 · 4.1</summary><blockquote>"RadDiff-Agent is initialized from Qwen3-VL-2B-Instruct and first fine-tuned on ordinary QA data, followed by training on 220,982 tool-use trajectories. In the second stage, we freeze the vision encoder and multimodal projector and apply rank-16 LoRA to the language model. We use a sequence length of 3,072, a batch size of 4, gradient accumulation of 2, and a learning rate of 3 × 10⁻⁵ with cosine decay for three epochs ... Inference uses deterministic decoding."</blockquote></details>
+</section>
+
+<section class="step" data-title="為什麼需要新指標" data-group="評估">
+  <div class="kicker">Step 09 · 評估的問題</div>
+  <h2>只差一個字，意思卻完全相反</h2>
+  <p class="lead">傳統的文字生成指標（論文沒點名，常見的例如 BLEU、ROUGE）看的是答案和標準答案<b>有多少字重疊</b>。但在醫學上，字很像不代表判斷對。</p>
+  <div class="card">
+    <div class="kicker">試試看：簡單算字詞重疊率</div>
+    <p style="margin:10px 0 4px">標準答案：<span class="mono">the pleural effusion has increased</span></p>
+    <p style="margin:0 0 10px">模型答案：<select id="ovSel"><option value="the pleural effusion has decreased">the pleural effusion has decreased</option><option value="the pleural effusion has increased">the pleural effusion has increased</option><option value="there is new pneumonia">there is new pneumonia</option><option value="pleural effusion is worse">pleural effusion is worse</option></select></p>
+    <p style="margin:0">字詞重疊率：<span class="big-out" id="ovOut"></span>　<span id="ovNote"></span></p>
+  </div>
+  <p>「decreased」的重疊率高達 80%，但它是<b>最危險的錯誤</b>：病人變嚴重了，報告卻說改善。反過來，「worse」意思完全正確，重疊率卻比較低。</p>
+  <h3>作者認為評估要分得出三種錯</h3>
+  <div class="grid3">
+    <div class="card flat"><div class="kicker">漏講 Omission</div><p style="margin:0">標準答案有提到的病灶，模型沒提。</p></div>
+    <div class="card flat"><div class="kicker">多講 Additional</div><p style="margin:0">標準答案沒提的病灶，模型卻講了。</p></div>
+    <div class="card flat"><div class="kicker bad">講反 Opposite</div><p style="margin:0">惡化說成改善、新出現說成消失。<b>最嚴重</b>。</p></div>
+  </div>
+  <p class="mut">一般的分類指標，例如 F1，對這三種錯一視同仁，沒有給不同權重。</p>
+  <details class="orig"><summary>論文原文 · Introduction</summary><blockquote>"“the pleural effusion has increased” and “the pleural effusion has decreased” share most of their words and mention the same clinical finding, yet express opposite change directions ... omitting a finding and reversing its change direction represent different types of error, but standard classification metrics do not explicitly assign them different weights."</blockquote></details>
+</section>
+<section class="step" data-title="RadCT-WSS 怎麼算" data-group="評估">
+  <div class="kicker">Step 10 · 新指標</div>
+  <h2>RadCT-WSS：把答案拆成「病灶 × 狀態」來打分</h2>
+  <p class="lead">論文把它稱為「臨床時間一致性指標」（clinical temporal consistency metric）：看模型答案和標準答案在<b>每個病灶的變化狀態</b>上一不一致。論文沒有寫出名稱縮寫的全名；從字面和算法推測，Rad 是放射科、CT 是 Clinical Temporal、WS 跟加權分數（weighted score）有關。</p>
+  <h3>三個步驟</h3>
+  <ol>
+    <li><b>抽標籤</b>：用同一個標籤抽取器，把標準答案和模型答案都轉成 <b>20 個預先定義的病灶</b>，每個病灶給一個狀態：未提到（0）、穩定、惡化、改善、新出現、消失，共 <b>6 種</b>。</li>
+    <li><b>挑要算分的位置</b>：只看「至少一邊有提到」的病灶。<span class="mono">U = {(i,e) | y<sub>i,e</sub> ≠ 0 或 ŷ<sub>i,e</sub> ≠ 0}</span>。兩邊都沒提的不算。</li>
+    <li><b>查表、平均</b>：每個位置用權重矩陣 W 查分數，再對<b>整個測試集所有位置</b>取平均：<span class="mono">RadCT-WSS = (1/|U|) Σ W[y, ŷ]</span>。U 是空的就給 0。</li>
+  </ol>
+  <h3>權重矩陣 W（點格子看解釋）</h3>
+  <div style="overflow-x:auto"><table class="matrix" id="matrix"></table></div>
+  <p class="mut" style="font-size:13px;margin:6px 0 0">列 = 標準答案的狀態，欄 = 模型預測的狀態</p>
+  <div class="card flat" id="cellOut" style="margin:12px 0 0;min-height:64px"><span class="mut">點一個格子，這裡會解釋它的意思。</span></div>
+  <h3>有趣的細節：矩陣不對稱</h3>
+  <p class="mut" style="margin-top:0">數字來自論文公式 (5)。論文沒解釋每格為什麼這樣設，括號裡是我的理解。</p>
+  <ul class="clean">
+    <li>標準答案「惡化」、模型說「穩定」：<b>+0.2</b>（至少有提到這個病灶）。</li>
+    <li>標準答案「穩定」、模型說「惡化」：<b>0</b>（誇大變化不加分）。</li>
+    <li>「惡化」和「新出現」互相給 <b>+0.5</b>，「改善」和「消失」也是（方向相同，算部分正確）。</li>
+    <li>排除「兩邊都沒提」：論文說是為了<b>把評分集中在答案有討論的病灶</b>。延伸理解：20 個病灶大多沒被提到，全算進來會稀釋真正的錯誤。</li>
+  </ul>
+  <h3>動手算一題</h3>
+  <div class="card">
+    <table class="t" id="wssTable"><thead><tr><th>病灶</th><th>標準答案</th><th>模型預測</th><th>W 分數</th></tr></thead><tbody></tbody></table>
+    <p style="margin:10px 0 0">納入計分的位置 |U| = <span class="mono" id="wssU"></span>　RadCT-WSS = <span class="big-out" id="wssOut"></span></p>
+    <p class="mut" style="margin:6px 0 0">預設是圖 1 的情境：標準答案只說積水惡化；假設模型也把心臟肥大惡化寫進去，就變成 (1 + (−0.5)) / 2 = 0.25。改成「心臟肥大：未提到」看看，分數會變成 1。</p>
+  </div>
+  <p><b>為什麼所有方法都是負分？</b>論文沒討論。從矩陣推論：完全答對才拿滿分 +1，部分正確只拿 +0.5 或 +0.2；漏講、多講都扣 0.5，講反扣 1。只要漏講和多講夠常見，平均就會掉到 0 以下。所以比較時看<b>誰比較高</b>就好，論文說數值越高代表越一致。</p>
+  <details class="orig"><summary>論文原文 · 3.3 / 4.1</summary><blockquote>"The same label extractor maps both answers to 20 predefined clinical entities, each assigned one of six states: Not Mentioned, Stable, Worsened, Improved, New, or Disappeared ... We score only entity positions mentioned in at least one answer ... Exact matches receive positive scores, while omissions and additional mentions unsupported by the reference receive penalties. Opposite-direction errors ... receive stronger penalties ... Scores are aggregated over all included entity positions across the evaluation set ... When U is empty, the score is defined as 0."</blockquote></details>
+</section>
+
+<section class="step" data-title="其他評分指標" data-group="評估">
+  <div class="kicker">Step 11 · 其他指標</div>
+  <h2>主表的八個指標分別在量什麼</h2>
+  <p class="lead">除了 RadCT-WSS，論文還報告了 Micro／Macro 的 Precision、Recall、F1，以及 RadGraph-F1。Micro／Macro 這六個指標，跟 RadCT-WSS 一樣先用抽取器把答案轉成「病灶 × 狀態」標籤再算；RadGraph-F1 則用另一套工具（見下方）。</p>
+  <h3>先複習 P、R、F1</h3>
+  <div class="grid3">
+    <div class="card flat"><div class="kicker">Precision 精確率</div><p style="margin:0">模型說的變化裡，<b>有多少是對的</b>。多講會拉低它。</p></div>
+    <div class="card flat"><div class="kicker">Recall 召回率</div><p style="margin:0">真正的變化裡，<b>模型抓到多少</b>。漏講會拉低它。</p></div>
+    <div class="card flat"><div class="kicker">F1</div><p style="margin:0">P 和 R 的調和平均，兩者都要好才會高。</p></div>
+  </div>
+  <h3>Micro 和 Macro 差在哪</h3>
+  <table class="t">
+    <thead><tr><th></th><th>算法</th><th>看的狀態</th><th>偏重什麼</th></tr></thead>
+    <tbody>
+      <tr><td>Micro</td><td>所有位置合起來算一次</td><td>5 種「有提到」的狀態，不含未提到</td><td>常見的狀態影響比較大</td></tr>
+      <tr><td>Macro</td><td>每種狀態各算一次再平均</td><td>全部 6 種，含未提到</td><td>每種狀態一樣重要，少見的狀態也算數</td></tr>
+    </tbody>
+  </table>
+  <h3>RadGraph-F1</h3>
+  <p>RadGraph 是一套放射報告的標註方式，會抽出<b>醫學實體</b>（例如「積水」、「右肺」）和<b>實體之間的關係</b>（例如「積水位在右肺」）。RadGraph-F1 比的就是兩邊抽出來的實體和關係有多一致。論文用 <span class="mono">radgraph-xl</span> 評分器，搭配 <span class="mono">RG_ER</span> 設定，也就是同時看實體和關係。</p>
+  <h3>標籤抽取器</h3>
+  <p>主表的時間標籤是用 <b>Qwen3.8-27B</b>，一個 270 億參數的語言模型抽出來的。抽取器準不準會直接影響分數，所以作者在 Step 14 另外驗證了一致性。</p>
+  <details class="orig"><summary>論文原文 · 4.1</summary><blockquote>"We report Micro/Macro Precision, Recall, and F1, alongside RadGraph-F1 and RadCT-WSS. Micro metrics consider the five nonzero temporal states, while Macro metrics average over all six states. Temporal labels are extracted using Qwen3.8-27B, and RadGraph-F1 is computed using the radgraph-xl scorer with the RG_ER reward."</blockquote></details>
+</section>
+<section class="step" data-title="主要結果（表 1）" data-group="結果">
+  <div class="kicker">Step 12 · 主結果</div>
+  <h2>八個指標全部第一</h2>
+  <p class="lead">測試集 16,389 題。切換下面的指標，看各方法的排名。</p>
+  <div class="chips" id="metricChips"></div>
+  <div class="card flat"><div class="chart-wrap"><canvas id="resChart"></canvas></div></div>
+  <h3>完整表格</h3>
+  <div style="overflow:auto"><table class="t" id="resTable"></table></div>
+  <h3>怎麼讀這張表</h3>
+  <ul class="clean">
+    <li><b>最公平的比較</b>是倒數兩列：同一個 2B 模型，一般微調對上 RadDiff-Agent。RadDiff-Agent 多了第二階段的工具軌跡訓練，所以它也多訓練了一輪；這兩個因素沒有被分開測試。Macro-F1 從 0.319 提升到 0.377，RadCT-WSS 從 −0.289 提升到 −0.268。</li>
+    <li><b>Macro-P 跳最多</b>：0.342 → 0.480。代表模型說出的變化更常是對的；Macro 是各狀態平均，所以少見狀態的進步也算在內。這跟「拒絕不可信證據」的設計方向一致，但論文沒有拆解實驗證明兩者的因果關係。</li>
+    <li><b>Micro-P 幾乎沒變</b>（0.300 → 0.302），進步主要在 Recall（0.227 → 0.257）。</li>
+    <li><b>4B 到 7B 的醫療模型都輸給 2B</b>：HuatuoGPT-Vision-7B、MedGemma-4B、Lingshu-7B、Hulu-Med-4B／7B 的 Macro-F1 落在 0.179 到 0.213，和沒微調的 Qwen3-VL-2B（0.203）差不多。論文沒說明這些模型有沒有在這個資料集上微調，從分數看比較像直接拿來用。</li>
+    <li><b>EKAID 的 Macro-P 0.355</b>，其實比一般微調的 0.342 還高，只輸給 RadDiff-Agent。</li>
+    <li><b>一個怪現象</b>：沒微調的 Qwen 的 RadGraph-F1 是 0.226，反而比一般微調後的 0.211 高。論文沒有解釋。</li>
+  </ul>
+  <details class="orig"><summary>論文原文 · 4.2</summary><blockquote>"RadDiff-Agent achieves the highest scores across all eight metrics among the compared methods. Its Micro-F1 and Macro-F1 reach 0.278 and 0.377, respectively, indicating improvements in both overall and class-balanced temporal-state recognition. RadGraph-F1 reaches 0.260 and RadCT-WSS reaches −0.268."</blockquote></details>
+</section>
+
+<section class="step" data-title="工具使用分析（表 2、圖 2）" data-group="結果">
+  <div class="kicker">Step 13 · 工具使用</div>
+  <h2>模型會挑工具；論文的例子裡，它也拒絕了錯的工具輸出</h2>
+  <div class="grid2" style="align-items:start">
+    <div class="card flat" style="margin:0"><div class="chart-wrap" style="height:260px"><canvas id="toolChart"></canvas></div></div>
+    <table class="t" style="margin:0">
+      <thead><tr><th>工具</th><th>題數</th><th>比例</th></tr></thead>
+      <tbody>
+        <tr><td>檢索</td><td class="mono">9,478</td><td class="mono">57.831%</td></tr>
+        <tr><td>分類</td><td class="mono">6,854</td><td class="mono">41.821%</td></tr>
+        <tr><td>不用工具</td><td class="mono">5,987</td><td class="mono">36.531%</td></tr>
+        <tr><td>偵測</td><td class="mono">479</td><td class="mono">2.923%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul class="clean">
+    <li>比例加起來超過 100%，因為<b>一題可以同時用好幾個工具</b>。</li>
+    <li><b>超過三分之一的題目不用工具</b>：模型沒有養成「每題都問」的習慣。</li>
+    <li><b>偵測只用了 2.9%</b>：論文沒有討論它的貢獻有多大。</li>
+  </ul>
+  <h3>圖 2 的兩個例子</h3>
+  <div class="grid2">
+    <div class="card"><div class="kicker">(a) 檢索支持答案</div><p>呼叫 <span class="mono">[retrieve]</span>，最相似的病例寫著「多了肺炎⋯和肋膜積水」。</p><p>驗證：「相似病例的變化模式一致，支持這個分析。」<span class="tag ok">採用</span></p><p style="margin:0">回答：<i>the main image has additional findings of pneumonia, and pleural effusion than the reference image</i>。與標準答案相同。這個資料集裡，<b>main image 指這次</b>的 X 光，<b>reference image 指上次</b>的。</p></div>
+    <div class="card"><div class="kicker">(b) 拒絕假陽性</div><p>呼叫 <span class="mono">[classify] [retrieve]</span>。分類說氣胸機率 <b>0.12 → 0.50</b>，可能新出現；檢索的 3 個病例都寫「沒有變化」。</p><p>驗證：「分類工具認為氣胸惡化或出現，但可能與實際發現不符。」<span class="tag bad">不採用</span></p><p style="margin:0">回答：<i>nothing has changed</i>。與標準答案相同。事後查原始報告，確實沒有氣胸。</p></div>
+  </div>
+  <p class="mut">原始報告只用來事後確認，沒有給模型看。另外，論文只給了這兩個成功例子，沒有提供失敗案例，也沒有統計模型拒絕錯誤工具輸出的比例。</p>
+  <details class="orig"><summary>論文原文 · 4.3</summary><blockquote>"Retrieval is the most frequently selected tool, used in 57.831% of examples, followed by classification at 41.821%. Detection is invoked less frequently, in 2.923% of examples. The model answers directly without tools in 36.531% of cases, indicating that the no-tool route remains actively used."</blockquote></details>
+</section>
+
+<section class="step" data-title="標籤抽取器一致性（表 3）" data-group="結果">
+  <div class="kicker">Step 14 · 指標可不可靠</div>
+  <h2>換一個抽取器，標籤會不會不一樣？</h2>
+  <p class="lead">RadCT-WSS 和 F1 都要靠抽取器把句子轉成標籤。如果抽取器不穩，分數就不可信。作者從測試集抽了 <b>1,000 筆標準答案</b>，比較三個抽取器兩兩之間的一致性。</p>
+  <table class="t">
+    <thead><tr><th>抽取器配對</th><th>Micro-F1</th><th>樣本完全一致</th><th>Macro-F1</th></tr></thead>
+    <tbody>
+      <tr><td>BERT / Qwen3.8-27B</td><td class="mono">99.70%</td><td class="mono">98.90%</td><td class="mono">97.90%</td></tr>
+      <tr><td>BERT / DeepSeek-V4-Flash</td><td class="mono">99.82%</td><td class="mono">99.40%</td><td class="mono">98.48%</td></tr>
+      <tr><td>Qwen3.8-27B / DeepSeek</td><td class="mono">99.76%</td><td class="mono">99.20%</td><td class="mono">98.00%</td></tr>
+    </tbody>
+  </table>
+  <dl class="gloss">
+    <dt>樣本完全一致</dt><dd>一筆答案的 <b>20 個病灶狀態全部一樣</b>才算一致，標準很嚴格。</dd>
+    <dt>Micro-F1</dt><dd>不含「未提到」。</dd>
+    <dt>Macro-F1</dt><dd>6 種狀態平均。</dd>
+    <dt>BERT</dt><dd>論文沒說是哪一個 BERT 模型、怎麼訓練的。</dd>
+  </dl>
+  <div class="card flat"><b>可能被問：</b>這裡驗證的是<b>標準答案</b>。模型自己寫的答案，抽取器是否一樣一致，論文沒有驗證。另外，這裡比的是抽取器<b>彼此一致</b>，不代表抽出來的標籤就是對的，因為沒有跟人工標註比。</div>
+  <details class="orig"><summary>論文原文 · 4.4</summary><blockquote>"We compare BERT with Qwen3.8-27B and DeepSeek-V4-flash on 1,000 sampled test reference answers ... BERT achieves Micro-F1 scores of 99.70% and 99.82% against Qwen3.8-27B and DeepSeek, respectively, with sample agreement above 98% and Macro-F1 above 97% against both models."</blockquote></details>
+</section>
+
+<section class="step" data-title="總結與自我測驗" data-group="收尾">
+  <div class="kicker">Step 15 · 收尾</div>
+  <h2>總結，然後考考自己</h2>
+  <div class="card">
+    <ol style="margin:0">
+      <li><b>問題</b>：比較前後胸部 X 光的問答，需要外部證據，但工具會出錯。</li>
+      <li><b>方法</b>：2B 模型學會選工具、驗證、只採用可信證據。監督訊號用標準答案反推：效用分數決定用哪個工具，逐條比對決定接受哪些結果。</li>
+      <li><b>指標</b>：RadCT-WSS 把答案拆成 20 病灶 × 6 狀態，漏講、多講扣 0.5，講反扣 1。</li>
+      <li><b>結果</b>：八項指標第一。跟同模型一般微調比，Macro-F1 0.319 → 0.377。</li>
+    </ol>
+  </div>
+  <h3>論文沒交代、可能被問的地方</h3>
+  <ul class="clean">
+    <li>三個工具用什麼模型、準確度多少。</li>
+    <li>沒有拆解實驗：分不出進步來自驗證步驟、效用篩選，還是單純多了工具資訊。</li>
+    <li>對照組少訓練一輪：RadDiff-Agent 比一般微調多了第二階段，「多訓練」和「學用工具」的效果沒有分開。</li>
+    <li>權重 (2.0, 1.5, 0.3) 和 W 矩陣是事先設定的，沒有測試換一組數字結果會不會變。</li>
+    <li>標籤抽取器只驗證了彼此一致，沒有跟人工標註比。</li>
+    <li>沒有顯著性檢定，也沒有失敗案例分析。</li>
+  </ul>
+  <h3>自我測驗</h3>
+  <div id="quizzes"></div>
+</section>
+<!--STEPS-->
+    <div class="nav">
+      <button class="btn" id="prev">← 上一步</button>
+      <button class="btn dark" id="next">下一步 →</button>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
