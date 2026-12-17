@@ -5,6 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f4efe4">
 <title>我的網頁入口</title>
+<!-- 圖示：分頁上的小圖示、Android 主畫面用 icon.svg；iPhone 主畫面只吃 PNG，下面用程式從 icon.svg 畫一張出來 -->
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="網頁入口">
+<script>
+(() => {
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas"); c.width = c.height = 180;
+    const x = c.getContext("2d");
+    x.fillStyle = "#f4efe4"; x.fillRect(0, 0, 180, 180);   // iPhone 會自己切圓角，四角先補滿底色
+    x.drawImage(img, 0, 0, 180, 180);
+    const l = document.createElement("link"); l.rel = "apple-touch-icon"; l.href = c.toDataURL("image/png");
+    document.head.appendChild(l);
+  };
+  img.src = "icon.svg";
+})();
+</script>
 <style>
   :root{
     --paper:#f4efe4; --ink:#1d1b16; --muted:#6f685a; --line:#d8cfbd;

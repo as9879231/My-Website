@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- 米色底、黑框：跟入口頁面的風格一樣 -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#f4efe4" stroke="#1d1b16" stroke-width="3"/>
+  <!-- 資料夾的黑色陰影（往右下偏移，跟卡片的陰影一樣） -->
+  <path d="M15 22a3 3 0 0 1 3-3h10l4 4h15a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3z" fill="#1d1b16" transform="translate(3 3)"/>
+  <!-- 橘色資料夾 -->
+  <path d="M15 22a3 3 0 0 1 3-3h10l4 4h15a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3z" fill="#d9480f" stroke="#1d1b16" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M15 29h35" stroke="#1d1b16" stroke-width="2.5"/>
+  <!-- 資料夾上的三條線，代表裡面放著網頁 -->
+  <path d="M22 36h21M22 41h14" stroke="#fffdf8" stroke-width="2.5" stroke-linecap="round"/>
+</svg>
