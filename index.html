@@ -205,6 +205,36 @@
   body.selecting .card.folder .body{padding-left:50px}
   body.selecting .card.folder::before{top:50%;transform:translateY(-50%)}
 
+  /* 進度面板（z-index 11：在預覽和編輯器上面，所以存檔時看得到；但在選單和對話框下面） */
+  .tasks{position:fixed;left:20px;bottom:64px;z-index:11;width:340px;max-width:calc(100vw - 24px);background:var(--card);
+    border:1.5px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--accent);display:none;overflow:hidden}
+  .tasks.on{display:block;animation:pop .18s ease}
+  .thead{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;cursor:pointer;font-size:13.5px;font-weight:700}
+  .thead span{flex:1;min-width:0}
+  .tlist{list-style:none;margin:0;padding:0 8px 8px;max-height:min(40vh,320px);overflow:auto;display:flex;flex-direction:column;gap:6px}
+  .tasks.min .tlist,.tasks.min .tfoot{display:none}
+  .titem{border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 10px;font-size:13px;background:#fff;
+    display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:3px 8px;align-items:center}
+  .titem .ic{grid-row:span 2;align-self:start;text-align:center;font-weight:700}
+  .titem .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .titem small{grid-column:2/-1;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+  .titem .ib{padding:1px 7px}
+  .titem.running{border-color:var(--ink)}
+  .titem.done .ic{color:var(--ok)}
+  .titem.failed{border-color:var(--bad)} .titem.failed .ic,.titem.failed small{color:var(--bad)}
+  .titem.done,.titem.canceled{opacity:.65}
+  .tbar{grid-column:2/-1;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+  .tbar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+  .tfoot{display:flex;gap:8px;padding:0 10px 10px;justify-content:flex-end}
+  .tfoot:empty{display:none}
+  .tfoot .btn{padding:4px 12px;font-size:12px}
+  .spin{display:inline-block;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  body.selecting .tasks{bottom:130px}
+  /* 進度面板開著時，提示訊息改到畫面上方，才不會疊在一起 */
+  body:has(.tasks.on) .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px)}
+  body:has(.tasks.on) .toast.show{transform:translateX(-50%)}
+
   /* 多選 */
   body.selecting .card .tools{display:none}
   body.selecting .card::before{content:"";position:absolute;top:10px;left:10px;width:26px;height:26px;z-index:2;
@@ -326,6 +356,11 @@
 
     .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 
+    /* 進度面板：放在右下角「＋」的上方 */
+    .tasks{left:10px;right:10px;width:auto;max-width:none;bottom:calc(146px + env(safe-area-inset-bottom))}
+    body.selecting .tasks{bottom:calc(150px + env(safe-area-inset-bottom))}
+    .tasks .tlist{max-height:30vh}
+
     /* 鍵盤跳出來時，對話框和編輯器往上移到鍵盤上方（--kb 由 app.js 計算） */
     .modal{padding-bottom:var(--kb,0px)}
     .mbox{max-height:calc(var(--vvh,100vh) - 24px)}
@@ -380,7 +415,7 @@
     </div>
     <div class="pbody">
     <p class="hint">Token 只存在<b>這台電腦的瀏覽器</b>，不會寫進 repo。改完後 GitHub Pages 約 1 分鐘重新部署。<br>
-      <span class="desk-only">上傳：把檔案<b>直接拖進視窗</b>，就會放進目前打開的資料夾；也可以用下方路徑列的「⬆ 上傳」。<br>
+      <span class="desk-only">上傳：把檔案或<b>整個資料夾直接拖進視窗</b>，就會放進目前打開的資料夾；也可以用下方路徑列的「⬆ 上傳」。<br>
       移動：把網頁卡片<b>拖到資料夾或上方路徑</b>上。</span>
       <span class="mob-only">新增、上傳：按右下角的 <b>＋</b>。移動網頁：按卡片的 <b>⋯</b> →「移動到…」。</span></p>
     <div class="fields">
@@ -421,7 +456,7 @@
       <button class="btn" id="selectBtn">☑ 多選</button>
       <button class="btn" id="newFolder">＋ 資料夾</button>
       <button class="btn" id="newPage">＋ 網頁</button>
-      <button class="btn primary" id="uploadBtn">⬆ 上傳</button>
+      <button class="btn primary" id="uploadBtn" data-act="more" aria-haspopup="menu">⬆ 上傳</button>
     </span>
   </div>
   <nav class="chips" id="chips"></nav>
@@ -430,7 +465,8 @@
   <footer>網頁放在 repo 的 <b>pages/</b> 資料夾，可以再分子資料夾。用右上角「管理」就能直接在這裡整理。</footer>
 </div>
 
-<input type="file" id="fileInput" multiple hidden accept=".html,.htm,image/*">
+<input type="file" id="fileInput" multiple hidden>
+<input type="file" id="dirInput" multiple webkitdirectory hidden>
 
 <!-- 預覽 -->
 <div class="viewer" id="viewer">
@@ -482,6 +518,7 @@
 <button class="fab" id="fab" data-act="more" aria-label="新增或上傳">＋</button>
 <div class="menu-back" id="menuBack"></div>
 <div class="menu" id="menu" role="menu"></div>
+<div class="tasks" id="tasks" role="status" aria-live="polite"></div>
 <div class="dropzone" id="dropzone"></div>
 <div class="toast" id="toast"></div>
 

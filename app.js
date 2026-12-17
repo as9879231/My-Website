@@ -29,7 +29,9 @@ const join = (dir, name) => dir ? `${dir}/${name}` : name;
 const relPath = rel => `${CONFIG.folder}/${rel}`;
 const depthOf = dir => dir ? dir.split("/").length + 1 : 1;   // 這個資料夾離 repo 根目錄幾層
 const encPath = p => p.split("/").map(encodeURIComponent).join("/");
-const pageUrl = it => new URL(encPath(it.path), location.href).href;
+// 「多檔案網頁」：資料夾裡有 index.html，就把整個資料夾當成一個網頁顯示（在它自己裡面瀏覽時除外）
+const asProj = it => !!it.project && (!!$("q").value.trim() || cwd !== it.project);
+const pageUrl = it => new URL(encPath(asProj(it) ? relPath(it.project) + "/" : it.path), location.href).href;
 const folderUrl = d => location.href.split("#")[0] + "#/" + encPath(d);
 
 function toast(msg){
@@ -200,20 +202,26 @@ async function enrich(item){
   return item;
 }
 
-let ALL = [], FOLDERS = new Set(), cwd = "", activeCat = "全部", loadSeq = 0;
+let ALL = [], FOLDERS = new Set(), PROJECTS = new Set(), cwd = "", activeCat = "全部", loadSeq = 0;
 // 多選：key 是 "f:網頁路徑" 或 "d:資料夾路徑"；RENDERED 是目前畫面上的卡片（給「全選」用）
 let selecting = false, RENDERED = [];
 const SEL = new Set();
 
-async function load(){
+// keepConfig：剛存好設定時不要重讀 portal.json，避免把排隊中動作改到一半的設定蓋掉
+async function load(opts = {}){
   const my = ++loadSeq;
-  await loadConfig();
+  if (!opts.keepConfig) await loadConfig();
   let result = {source: "—", files: [], folders: new Set()};
   try { result = await listFromGitHub(); }
   catch(e){ try { result = await listFromManifest(); } catch(e2){} }
   const files = await Promise.all(result.files.map(enrich));
   if (my !== loadSeq) return;           // 有更新的 load 在跑，這次的結果丟掉
-  ALL = files; FOLDERS = result.folders;
+  const projects = new Set();
+  files.forEach(f => {
+    f.project = f.dir && /^index\.html?$/i.test(f.file) ? f.dir : "";
+    if (f.project) projects.add(f.project);
+  });
+  ALL = files; FOLDERS = result.folders; PROJECTS = projects;
   readHash();
   if (cwd && !FOLDERS.has(cwd)) cwd = "";
   $("meta").innerHTML = `來源 <b>${escText(result.source)}</b> · 資料夾 <b>/${CONFIG.folder}</b>`;
@@ -235,7 +243,7 @@ addEventListener("hashchange", () => { readHash(); closeMenu(); activeCat = "全
 
 const visibleFiles = () => ALL.filter(it => !CFG.hidden.includes(it.rel) || canManage());
 const inFolder = (rel, d) => !d || rel === d || rel.startsWith(d + "/");
-const subFolders = d => [...FOLDERS].filter(f => parentOf(f) === d).sort(cmp);
+const subFolders = d => [...FOLDERS].filter(f => parentOf(f) === d && !PROJECTS.has(f)).sort(cmp);
 
 function sortList(list){
   const mode = LS.get("sort") || "updated";
@@ -251,7 +259,8 @@ function sortList(list){
 
 function applyFilter(){
   const k = $("q").value.trim().toLowerCase(), searching = !!k;
-  const scope = visibleFiles().filter(it => searching || it.dir === cwd);
+  const scope = visibleFiles().filter(it =>
+    searching || it.dir === cwd || (it.project && parentOf(it.project) === cwd));
   renderChips(scope);
   const files = scope.filter(it =>
     (activeCat === "全部" || it.category === activeCat) &&
@@ -356,7 +365,7 @@ function folderCard(d, i, view){
 }
 
 function fileCard(it, i, view, searching){
-  const pinned = CFG.pinned.includes(it.rel), hidden = CFG.hidden.includes(it.rel);
+  const pinned = CFG.pinned.includes(it.rel), hidden = CFG.hidden.includes(it.rel), proj = asProj(it);
   const c = document.createElement("div");
   c.className = "card" + (pinned ? " pinned" : "") + (hidden ? " is-hidden" : "");
   c.tabIndex = 0; c.setAttribute("role", "button");
@@ -365,6 +374,7 @@ function fileCard(it, i, view, searching){
     ${view === "grid" ? '<div class="thumb"></div>' : ""}
     <div class="body">
       <div class="badges"><span class="badge cat"></span>
+        ${proj ? '<span class="badge soft">📦 多檔案</span>' : ""}
         ${pinned ? '<span class="badge soft">📌 置頂</span>' : ""}
         ${hidden ? '<span class="badge ghost">🙈 隱藏中</span>' : ""}</div>
       <h2></h2><p></p>
@@ -378,7 +388,7 @@ function fileCard(it, i, view, searching){
   c.querySelector(".cat").textContent = it.category;
   c.querySelector("h2").textContent = it.title;
   c.querySelector("p").textContent = it.description;
-  c.querySelector(".fname").textContent = searching ? it.rel : it.file;
+  c.querySelector(".fname").textContent = proj ? "📦 " + baseName(it.project) + "/" : searching ? it.rel : it.file;
   const thumb = c.querySelector(".thumb");
   if (thumb){
     if (it.image){
@@ -407,16 +417,23 @@ function fileCard(it, i, view, searching){
 
 /* ---------- 「⋯」選單 ---------- */
 function fileMenuItems(it){
-  const pinned = CFG.pinned.includes(it.rel), hidden = CFG.hidden.includes(it.rel);
+  const pinned = CFG.pinned.includes(it.rel), hidden = CFG.hidden.includes(it.rel), proj = asProj(it);
   const items = [
     ["▦", "QR Code", () => openQR(it.title, pageUrl(it))],
-    ["↗", "在新分頁開啟", () => window.open(encPath(it.path), "_blank", "noopener")]];
-  if (isAdmin()) items.push("-",
-    ["📌", pinned ? "取消置頂" : "置頂", () => toggleList("pinned", it)],
-    ["</>", "編輯程式碼", () => openEditor(it)],
-    ["📂", "移動到…", () => moveFileTo(it)],
-    [hidden ? "👁" : "🙈", hidden ? "重新顯示" : "隱藏", () => toggleList("hidden", it)],
-    "-", ["🗑", "刪除", () => removePage(it), "danger"]);
+    ["↗", "在新分頁開啟", () => window.open(pageUrl(it), "_blank", "noopener")]];
+  if (isAdmin()){
+    items.push("-",
+      ["📌", pinned ? "取消置頂" : "置頂", () => toggleList("pinned", it)],
+      ["</>", proj ? "編輯 index.html" : "編輯程式碼", () => openEditor(it)]);
+    // 多檔案網頁：移動、改名、刪除都是對整個資料夾
+    if (proj) items.push(
+      ["🗂", "瀏覽裡面的檔案", () => openFolder(it.project)],
+      ["✎", "重新命名資料夾", () => renameFolder(it.project)]);
+    items.push(
+      ["📂", "移動到…", () => proj ? moveFolderTo(it.project) : moveFileTo(it)],
+      [hidden ? "👁" : "🙈", hidden ? "重新顯示" : "隱藏", () => toggleList("hidden", it)],
+      "-", ["🗑", proj ? "刪除（整個資料夾）" : "刪除", () => proj ? deleteFolder(it.project) : removePage(it), "danger"]);
+  }
   return items;
 }
 function folderMenuItems(d){
