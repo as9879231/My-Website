@@ -321,7 +321,12 @@ function render(folders, files, searching){
     return;
   }
   let i = 0;
-  folders.forEach(d => grid.appendChild(folderCard(d, i++, view)));
+  // 資料夾自成一區，卡片比網頁小，不會跟網頁擠在同一排被拉高
+  if (folders.length){
+    const fg = document.createElement("div"); fg.className = "fgrid";
+    folders.forEach(d => fg.appendChild(folderCard(d, i++, view)));
+    grid.appendChild(fg);
+  }
   files.forEach(it => grid.appendChild(fileCard(it, i++, view, searching)));
 }
 

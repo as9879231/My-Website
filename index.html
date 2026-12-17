@@ -193,6 +193,18 @@
   .toast.show{opacity:1;transform:translateX(-50%)}
   footer{margin-top:48px;font-family:var(--mono);font-size:12px;color:var(--muted)}
 
+  /* 資料夾：精簡卡片 */
+  .fgrid{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+  .card.folder .thumb,.card.folder .badges{display:none}
+  .card.folder .body{flex-direction:row;align-items:center;flex-wrap:wrap;gap:2px 10px;padding:12px 10px 12px 16px}
+  .card.folder h2{flex:1;min-width:0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card.folder h2::before{content:"📁 "}
+  .card.folder .tools{order:1}
+  .card.folder .ib.more{margin-left:0}
+  .card.folder p{order:2;flex-basis:100%;font-size:12.5px}
+  body.selecting .card.folder .body{padding-left:50px}
+  body.selecting .card.folder::before{top:50%;transform:translateY(-50%)}
+
   /* 多選 */
   body.selecting .card .tools{display:none}
   body.selecting .card::before{content:"";position:absolute;top:10px;left:10px;width:26px;height:26px;z-index:2;
@@ -266,12 +278,9 @@
     .thumb{height:130px}
     .body{padding:14px 14px 12px}
     .card h2{font-size:19px}
-    .card.folder .thumb,.card.folder .badges{display:none}
-    .card.folder .body{flex-direction:row;align-items:center;flex-wrap:wrap;gap:2px 12px;padding:12px 12px 12px 16px}
-    .card.folder h2{flex:1;min-width:0}
-    .card.folder h2::before{content:"📁 "}
-    .card.folder .tools{order:1}
-    .card.folder p{order:2;flex-basis:100%}
+    .fgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .card.folder h2{font-size:16px}
+    .card.folder .body{padding:10px 6px 10px 12px}
     .ib{padding:8px 12px;font-size:13px;border-radius:10px}
     .ib.more{padding:7px 14px}
     .grid.list .body{padding:10px 12px}
