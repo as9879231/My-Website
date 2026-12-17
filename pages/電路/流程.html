@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAR ADC 量測與分析流程圖</title>
+<style>
+:root{
+  --paper:#f6f2e7; --grid:#e3dccb; --ink:#1d3557; --ink2:#47607f; --mute:#7d8796;
+  --red:#c8452d; --green:#2f7d5b; --amber:#b9811c; --card:#fffdf7;
+  --serif:"Noto Serif TC","Songti TC","PMingLiU","Source Han Serif TC",serif;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --mono:"Cascadia Mono","SF Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:var(--sans);font-size:14.5px;line-height:1.55;
+  background:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 28px 90px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;border-bottom:2.5px solid var(--ink);padding-bottom:14px;margin-bottom:26px;flex-wrap:wrap}
+h1{font-family:var(--serif);font-size:34px;margin:0;letter-spacing:.04em}
+.sub{color:var(--ink2);margin-top:4px}
+.stamp{font-family:var(--mono);font-size:12px;border:1.5px solid var(--red);color:var(--red);padding:6px 10px;transform:rotate(-2deg);background:#fff8f3;line-height:1.5}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin-bottom:22px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:16px;height:12px;border:1.6px solid var(--ink);background:var(--card);display:inline-block}
+.sw.d{transform:rotate(45deg);width:11px;height:11px;border-color:var(--red)}
+.sw.o{border-radius:8px;background:var(--ink)}
+.sw.f{border-style:dashed;border-color:var(--mute)}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:30px;align-items:start}
+.lane{margin-bottom:30px}
+.lane-h{display:flex;align-items:baseline;gap:12px;margin:0 0 14px}
+.lane-h b{font-family:var(--serif);font-size:21px}
+.lane-h i{font-style:normal;font-family:var(--mono);font-size:12px;color:var(--mute)}
+.lane-h .num{font-family:var(--mono);background:var(--ink);color:var(--paper);padding:1px 8px;font-size:13px}
+
+.flow{position:relative;padding-left:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,250px);gap:18px;position:relative;padding-bottom:22px}
+.row:not(:last-child) .node::after{content:"";position:absolute;left:34px;bottom:-23px;width:2px;height:22px;background:var(--ink)}
+.row:not(:last-child) .node::before{content:"";position:absolute;left:29px;bottom:-24px;border:6px solid transparent;border-top:7px solid var(--ink);border-bottom:0}
+.node{position:relative;background:var(--card);border:1.8px solid var(--ink);padding:11px 14px 11px 14px;cursor:pointer;transition:transform .15s, box-shadow .15s;box-shadow:3px 3px 0 var(--ink)}
+.node:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+.node.sel{background:#fff3d6}
+.node .t{font-weight:700;font-size:15px}
+.node .fn{font-family:var(--mono);font-size:11.5px;color:var(--ink2);float:right;margin-left:8px}
+.node .d{color:var(--ink2);font-size:13px;margin-top:2px}
+.node.term{border-radius:26px;background:var(--ink);color:var(--paper);box-shadow:3px 3px 0 #8aa0bb}
+.node.term .d,.node.term .fn{color:#cfd9e6}
+.node.dec{border-color:var(--red);box-shadow:3px 3px 0 var(--red);border-left-width:6px}
+.node.dec .t::before{content:"◆ ";color:var(--red)}
+.node.out{border-style:dashed;border-color:var(--green);box-shadow:3px 3px 0 var(--green)}
+.node.out .t::before{content:"▤ ";color:var(--green)}
+
+.side{align-self:center;position:relative;font-size:12.5px;border:1.5px dashed var(--mute);background:rgba(255,253,247,.85);padding:8px 11px;color:var(--ink2)}
+.side::before{content:"";position:absolute;left:-19px;top:50%;width:18px;border-top:1.6px dashed var(--red)}
+.side .no{font-family:var(--mono);color:var(--red);font-weight:700;margin-right:4px}
+.side .yes{font-family:var(--mono);color:var(--green);font-weight:700;margin-right:4px}
+.side.blank{border:0;background:none}.side.blank::before{display:none}
+.yesTag{position:absolute;left:44px;bottom:2px;font-family:var(--mono);font-size:11px;color:var(--green);font-weight:700}
+
+.panel{position:sticky;top:20px;background:var(--card);border:2px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:18px 18px 16px}
+.panel .k{font-family:var(--mono);font-size:11px;color:var(--red);letter-spacing:.1em}
+.panel h3{font-family:var(--serif);font-size:20px;margin:4px 0 10px}
+.panel p{margin:0 0 10px;color:var(--ink)}
+.panel ul{margin:0 0 10px;padding-left:18px}
+.panel li{margin-bottom:4px}
+.panel code,.panel pre{font-family:var(--mono);font-size:12px}
+.panel pre{background:#f1ede1;border-left:3px solid var(--ink);padding:8px 10px;white-space:pre-wrap;margin:0 0 10px}
+.panel .hint{color:var(--mute);font-size:12px;border-top:1px solid var(--grid);padding-top:8px;margin-top:6px}
+
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:8px}
+.key{background:var(--card);border:1.5px solid var(--ink);padding:12px 14px}
+.key b{font-family:var(--serif);font-size:15px;display:block;margin-bottom:4px}
+.key span{font-size:13px;color:var(--ink2)}
+.key.r{border-color:var(--red)}
+h2{font-family:var(--serif);font-size:20px;margin:6px 0 10px;border-bottom:1.5px solid var(--ink);padding-bottom:4px}
+
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .panel{position:relative;top:0}
+  .row{grid-template-columns:minmax(0,1fr)}
+  .side{margin-left:30px}.side::before{display:none}
+  .keys{grid-template-columns:minmax(0,1fr)}
+}
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  .wrap{padding:0}
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .panel{display:none}
+  .node,.panel{box-shadow:none}
+  .lane{break-inside:avoid}
+  .row{break-inside:avoid}
+  body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>SAR ADC 量測與分析流程</h1>
+    <div class="sub">NI VB-8034 數位擷取 → <code>adc_main.m</code> → SINAD / SNR / THD / ENOB；以 ADC 時脈 1 MHz 為主</div>
+  </div>
+  <div class="stamp">16 bit 輸出 · 理想權重總和 4095<br>N = 512 · 校正從 bit 6 開始</div>
+</header>
+
+<div class="legend">
+  <span><i class="sw o"></i>開始 / 結束</span>
+  <span><i class="sw"></i>處理步驟</span>
+  <span><i class="sw d"></i>判斷（右側是不通過時的處理）</span>
+  <span><i class="sw f"></i>輸出檔案</span>
+  <span>點任一方塊看細節</span>
+</div>
+
+<div class="layout">
+<main id="chart"></main>
+<aside class="panel" id="panel"></aside>
+</div>
+
+<h2>最容易出錯的三個地方</h2>
+<div class="keys">
+  <div class="key r"><b>ΔT 必須整除轉換週期</b><span>1 MHz 用 ΔT 500 ns（每次轉換 2 點）結果穩定。10 MHz 用 56 ns 不整除 100 ns，同條件三份 ENOB 差到 ±0.7 bit。</span></div>
+  <div class="key r"><b>匯出點數不要太多</b><span>擷取拉太長時軟體會自動放大 ΔT，就開始出現 X。約 1200–2400 列都沒問題。</span></div>
+  <div class="key"><b>輸入頻率要 coherent</b><span>f = M/N·fs，M 取奇數且和 N 互質。信號源和 ADC 時脈約差 +22 ppm，用正弦擬合可以吸收這個誤差。</span></div>
+</div>
+</div>
+
+<script>
+const lanes = [
+ {num:"A", title:"量測", sub:"在儀器上", rows:[
+  {id:"start", type:"term", t:"開始", d:"晶片上電，Vos = 0.9 V，單端輸入"},
+  {id:"fin", t:"設定輸入信號", d:"ADC 時脈 1 MHz；選 coherent 頻率；振幅 0.85 / 1.65 Vpp",
+   side:'低頻 21.484 kHz（M = 11）<br>中頻 248.047 kHz（M = 127）<br>高頻 490.234 kHz（M = 251）', sideType:"blank"},
+  {id:"vb", t:"VB-8034 數位擷取", d:"觸發 D13 上升緣；取樣間隔 ΔT 500 ns（每次轉換 2 點）"},
+  {id:"xchk", type:"dec", t:"有 X？ ΔT 有整除週期？", d:"看 CSV 第 10 列的 ΔT，並檢查資料欄有沒有 X",
+   side:'<span class="no">有 X 或不整除</span>縮短擷取長度，讓軟體自動選的 ΔT 變小，再擷取一次'},
+  {id:"cal", t:"擷取校正資料", d:"bit 6～15 各量 P_t、N_t 兩份，時脈一樣是 1 MHz"},
+  {id:"save", type:"out", t:"匯出 CSV", d:"量測20261113\\1M\\低頻0.85.csv、…_2、…_3；校正\\P_6…N_15.csv"}
+ ]},
+ {num:"B", title:"讀檔與取樣相位", sub:"read_adc", rows:[
+  {id:"hdr", t:"找標題列、排好 bit 順序", fn:"read_adc", d:"找「时间标识」那一列；第 4～19 欄是 D7…D0、D15…D8"},
+  {id:"xmark", t:"標記 X 列", d:"一列裡任何一個 bit 是 X，整列都不用"},
+  {id:"dtchk", type:"dec", t:"ΔT 和轉換週期 Ts 的關係", d:"ΔT < Ts 才能找相位",
+   side:'<span class="no">ΔT = Ts</span>一列就是一次轉換，相位無法確認，標「相位不可靠」<br><span class="no">ΔT &gt; Ts</span>停止，回去重量'},
+  {id:"hist", t:"找資料穩定的位置", d:"把每次 bit 變化的時間對 Ts 取餘數，畫分布圖；最大的空白區中點就是取樣相位"},
+  {id:"near", t:"每次轉換取最靠近相位的那一點", d:"得到每次轉換的 16 bit，並標出有效、削波、靠近邊緣",
+   side:'ΔT 不整除 Ts 且 &gt; Ts/10 時加註「相位不可靠」', sideType:"blank"}
+ ]},
+ {num:"C", title:"權重校正", sub:"只用校正資料，做一次", rows:[
+  {id:"calchk", type:"dec", t:"校正資料檢查", fn:"cal_codes", d:"目標 bit 是否等於預期值、高位元有沒有在變、筆數 ≥ 500",
+   side:'<span class="no">不通過</span>表格「檢查」欄會列出原因；先檢查那份 P_t / N_t'},
+  {id:"calc", t:"由低到高算出每個 bit 的權重", d:"每一步都用已經算好的低位元權重"},
+  {id:"wa", type:"out", t:"wCal = (wP + wN) / 2", fn:"wCal.mat", d:"bit 0～5 用理想值；bit 8～15 約為理想值的 0.90–0.92 倍"}
+ ]},
+ {num:"D", title:"計算效能", sub:"每份 CSV × 理想權重 / 校正權重", rows:[
+  {id:"run", type:"dec", t:"找連續 512 次有效轉換", fn:"pick_run", d:"有效、沒有削波、沒有 X",
+   side:'<span class="no">不到 512</span>用最長的一段並在備註標點數<br><span class="no">不到 200</span>跳過這份'},
+  {id:"code", t:"重建輸出碼", d:"code = bits × w，理想和校正兩種權重各算一次"},
+  {id:"fit", t:"估頻率 + 四參數正弦擬合", fn:"sine_metrics", d:"FFT 加窗找峰值 → 擬合振幅、相位、直流、頻率"},
+  {id:"split", t:"把誤差拆成諧波和雜訊", d:"H2～H15 算 THD，其餘算 SNR；SINAD → ENOB"}
+ ]},
+ {num:"E", title:"統計與輸出", sub:"", rows:[
+  {id:"stat", t:"同條件三份取平均 ± 標準差", d:"再算校正改善 ΔENOB = 校正 − 理想"},
+  {id:"plot", t:"畫 ENOB 對輸入頻率的圖", d:"兩種振幅 × 兩種權重"},
+  {id:"xls", type:"out", t:"enob_all.xlsx", d:"「每份」和「統計」兩個工作表"},
+  {id:"end", type:"term", t:"結束", d:"結果寫進報告"}
+ ]}
+];
+
+const info = {
+ start:{k:"A · 開始",h:"量測前準備",b:`<p>ADC 輸出 16 bit，冗餘權重：</p><pre>[1 2 2 4 6 8 16 24 32 64 96 192 320 512 1024 1792]</pre><p>總和 4095，所以半滿刻度是 2047.5。輸入是單端，直流偏壓 0.9 V。</p>`},
+ fin:{k:"A · 輸入頻率",h:"Coherent 取樣",b:`<pre>f = M / N × fs</pre><ul><li>N = 512、fs = 1 MHz</li><li>M 取奇數且和 N 互質，這樣 512 點剛好跑完整數個週期，而且每個碼都取到不同位置</li><li>0.85 Vpp ≈ −6 dBFS，1.65 Vpp 接近滿刻度</li></ul><p class="hint">信號源和 ADC 時脈約差 +22 ppm。四參數擬合會自己把頻率估出來，所以不用另外補償。</p>`},
+ vb:{k:"A · 擷取",h:"VB-8034 設定",b:`<ul><li>模式：採樣；觸發 D13 上升緣</li><li>每次轉換 1 µs，ΔT 500 ns 剛好取 2 點，兩點在週期內的位置固定</li><li>要至少 512 次轉換，大約 1050 列以上</li></ul><p class="hint">匯出的 ΔT 會隨擷取長度變大。擷取太長，ΔT 就會跳成不整除週期的值。</p>`},
+ xchk:{k:"A · 判斷",h:"X 和 ΔT",b:`<p>X 是那一點的 bit 值無法確定，可能剛好落在資料轉換邊緣（這是推論，手冊沒看到明確定義）。</p><ul><li>X = 0、ΔT = 500 ns：可以用</li><li>有 X：通常是擷取太長、ΔT 被放大，縮短擷取就好</li></ul>`},
+ cal:{k:"A · 校正資料",h:"P_t / N_t",b:`<p>每個 bit t（6～15）各量兩份，分別讓目標 bit 判成 1（P）和 0（N），記錄低位元的碼。</p><p class="hint">bit 1 沒辦法校正，因為它下面只有權重 1，小於 2。從 bit 4～6 開始校正效果最好，這裡選 6。</p>`},
+ save:{k:"A · 輸出",h:"檔名規則",b:`<pre>量測20261113\\
+  1M\\{低頻,中頻,高頻}{0.85,1.65}{,_2,_3}.csv
+  校正\\P_6.csv … N_15.csv</pre><p>程式靠檔名找檔案，名稱要完全一樣。</p>`},
+ hdr:{k:"B · read_adc",h:"讀標題列",b:`<p>找第 3 欄是「时间标识(ns)」的那一列當標題。第 4～19 欄的標題是 D7…D0、D15…D8，程式依標題排回 D0～D15，不靠欄位位置。</p>`},
+ xmark:{k:"B · X",h:"X 列的處理",b:`<p>只要一列裡有任何一個 bit 是 X，整列就標成無效。找相位時，X 列的時間也算進「資料在變化」的分布。</p>`},
+ dtchk:{k:"B · 判斷",h:"ΔT 和 Ts",b:`<ul><li><b>ΔT &lt; Ts</b>：每次轉換有多點，可以找相位（1 MHz：500 ns &lt; 1000 ns）</li><li><b>ΔT = Ts</b>：每列一次轉換，相位是儀器時脈剛好落在哪裡，無法確認（5 MHz：200 ns）</li><li><b>ΔT &gt; Ts</b>：會漏掉轉換，無法分析</li></ul>`},
+ hist:{k:"B · 相位",h:"找穩定區",b:`<p>每次有 bit 改變，就記錄兩點中間的時間，對 Ts 取餘數後畫分布圖。超過總數 2% 的區間視為「在變化」，剩下最大的一段空白區，中點就是取樣相位，寬度就是「穩定寬」。</p><p class="hint">要看單一檔案的分布圖，在參數區填 diagFile。</p>`},
+ near:{k:"B · 取點",h:"每次轉換一點",b:`<ul><li><b>valid</b>：離相位不超過 Ts/2 且不是 X</li><li><b>clip</b>：16 bit 全 0 或全 1（削波）</li><li><b>risky</b>：離相位超過穩定寬的一半</li><li><b>coarse</b>：ΔT 不整除 Ts 且大於 Ts/10 → 相位不可靠</li></ul>`},
+ calchk:{k:"C · cal_codes",h:"校正資料檢查",b:`<ul><li>目標 bit 應該全部是預期值（P = 1、N = 0）</li><li>t+1 以上的高位元不應該變動</li><li>有效筆數至少 500</li></ul><p class="hint">上次 P_11 的 std 是 3.40，其他約 1，可能有離群值，但對權重影響很小。</p>`},
+ calc:{k:"C · 計算",h:"逐級權重",b:`<pre>eP = (~cP)·wN(1:t)' − cP·wP(1:t)'
+eN = cN·wP(1:t)' − (~cN)·wN(1:t)'
+wP(t+1) = mean(eP)
+wN(t+1) = mean(eN)</pre><p>從 bit 6 開始往上算，每一級都用已經算好的低位元權重。</p>`},
+ wa:{k:"C · 結果",h:"校正權重",b:`<pre>[1 2 2 4 6 8 16.16 25.28 29.17 57.67
+ 87.88 176.82 293.09 470.61 942.06 1646.36]</pre><p>bit 8～15 大約都是理想值的 0.90–0.92 倍。這可能是分段電容陣列的橋接電容有誤差（推論）。</p>`},
+ run:{k:"D · pick_run",h:"選資料段",b:`<p>找第一段連續 512 次「有效且沒削波」的轉換。不夠的話用最長的一段，少於 200 就不算。</p><p class="hint">如果改成允許跳過 X 列，點數就不用連續，擬合一樣能算。</p>`},
+ code:{k:"D · 重建",h:"輸出碼",b:`<pre>x = bits × w'</pre><p>理想權重和校正權重各算一次，兩組的差就是校正的效果。</p>`},
+ fit:{k:"D · sine_metrics",h:"頻率與擬合",b:`<ul><li>先用 Blackman-Harris 窗做 FFT，峰值附近插值估出頻率</li><li>再做 IEEE 1241 四參數擬合：A·cos + B·sin + C，同時修正頻率</li></ul><p class="hint">信號源有 22 ppm 頻率誤差時，FFT 不加窗會漏能量（−45.9 dBc）。擬合的做法不受這個影響。</p>`},
+ split:{k:"D · 指標",h:"SINAD / SNR / THD",b:`<pre>e  = x − 擬合正弦
+eh = e 投影到 H2～H15
+SINAD = 10log(Ps / mean(e²))
+SNR   = 10log(Ps / mean((e−eh)²))
+THD   = 10log(mean(eh²) / Ps)
+ENOB  = (SINAD − 1.76) / 6.02</pre>`},
+ stat:{k:"E · 統計",h:"三份重複",b:`<p>同一個時脈、頻段、振幅、權重的三份算平均和標準差。1 MHz 的參考結果：</p><ul><li>−6 dBFS 校正後 ENOB 約 7.9～8.2 bit，到 Nyquist 附近都差不多</li><li>校正在 0.85 Vpp 改善約 +0.26 bit；1.65 Vpp 幾乎沒差，因為滿刻度時失真比較大</li></ul>`},
+ plot:{k:"E · 圖",h:"ENOB vs f_in",b:`<p>x 軸是輸入頻率（對數），實線是理想權重，虛線是校正權重，誤差棒是三份的標準差。</p>`},
+ xls:{k:"E · 輸出",h:"enob_all.xlsx",b:`<ul><li><b>每份</b>：每個檔案、每種權重一列，包含 ΔT、相位、穩定寬、X 列數、削波、coarse</li><li><b>統計</b>：各條件的平均 ± 標準差</li></ul><p class="hint">存檔前會先刪掉舊檔，Excel 要先關掉。</p>`},
+ end:{k:"E · 結束",h:"寫進報告",b:`<p>報告以 1 MHz 為主；5 MHz 低頻和中頻 0.85 Vpp 可以當作補充驗證；10 MHz 只引用滿刻度 THD（−37.8 dB，和 1 MHz 的 −37.7 dB 幾乎一樣）。</p>`}
+};
+
+const chart = document.getElementById('chart');
+lanes.forEach(l=>{
+  const sec = document.createElement('section'); sec.className='lane';
+  sec.innerHTML = `<div class="lane-h"><span class="num">${l.num}</span><b>${l.title}</b><i>${l.sub}</i></div>`;
+  const flow = document.createElement('div'); flow.className='flow';
+  l.rows.forEach(r=>{
+    const row = document.createElement('div'); row.className='row';
+    const cls = 'node'+(r.type?' '+r.type:'');
+    row.innerHTML = `<div class="${cls}" data-id="${r.id}">${r.fn?`<span class="fn">${r.fn}</span>`:''}<div class="t">${r.t}</div><div class="d">${r.d}</div></div>`
+      + (r.side?`<div class="side ${r.sideType||''}">${r.side}</div>`:'<div></div>')
+      + (r.type==='dec'?'<span class="yesTag">通過 ↓</span>':'');
+    flow.appendChild(row);
+  });
+  sec.appendChild(flow); chart.appendChild(sec);
+});
+
+const panel = document.getElementById('panel');
+function show(id){
+  const x = info[id]; if(!x) return;
+  panel.innerHTML = `<div class="k">${x.k}</div><h3>${x.h}</h3>${x.b}`;
+  document.querySelectorAll('.node').forEach(n=>n.classList.toggle('sel', n.dataset.id===id));
+}
+chart.addEventListener('click', e=>{
+  const n = e.target.closest('.node'); if(n){ show(n.dataset.id); if(window.innerWidth<900) panel.scrollIntoView({behavior:'smooth'}); }
+});
+show('vb');
+</script>
+</body>
+</html>
