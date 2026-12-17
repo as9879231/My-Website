@@ -125,11 +125,17 @@ async function commitChanges(changes, message, progress = () => {}){
    某個動作失敗時，後面排隊的會先暫停，等你決定要繼續還是取消。                         */
 const TASKS = [];
 let taskSeq = 0, queueRunning = false, queuePaused = false, clearTimer = null;
+// 手機上進度面板平常只顯示一行，點一下才展開；電腦上直接展開
+function showTasksPanel(){
+  const box = $("tasks");
+  if (!isMobile()) box.classList.remove("min");
+  else if (!box.classList.contains("on")) box.classList.add("min");
+}
 function run(label, fn, desc = label){
   if (needToken()) return Promise.resolve(false);
   return new Promise(resolve => {
     TASKS.push({id: ++taskSeq, label, desc, fn, resolve, status: "waiting", detail: "排隊中", pct: 0});
-    $("tasks").classList.remove("min");
+    showTasksPanel();
     renderTasks(); pump();
   });
 }
@@ -158,6 +164,7 @@ async function pump(){
   }catch(e){
     t.status = "failed"; t.detail = e.message;
     CFG.pinned = keysBefore.pinned; CFG.hidden = keysBefore.hidden;
+    $("tasks").classList.remove("min");   // 有失敗就展開，讓你看到原因
     if (TASKS.some(x => x.status === "waiting")) queuePaused = true;
     toast(`✗ ${t.label}失敗：${e.message}`);
   }
@@ -179,10 +186,14 @@ function renderTasks(){
   box.classList.add("on");
   const n = s => list.filter(t => t.status === s).length;
   const active = n("running") + n("waiting"), failed = n("failed");
+  const min = box.classList.contains("min"), cur = list.find(t => t.status === "running");
   const head = queuePaused ? `⏸ 已暫停：有動作失敗，還有 ${n("waiting")} 個在等`
+    // 收合時只剩這一行，所以直接寫出正在做什麼
+    : active && min && cur ? `${cur.desc}：${cur.detail}${n("waiting") ? `（還有 ${n("waiting")} 個）` : ""}`
     : active ? `進行中 · ${n("waiting") ? `還有 ${n("waiting")} 個排隊` : "最後一個"}`
     : failed ? `完成，但有 ${failed} 個失敗` : "✓ 全部完成，GitHub Pages 約 1 分鐘後更新";
-  box.innerHTML = `<div class="thead" id="tHead"><span></span><button class="ib" aria-label="收合">${box.classList.contains("min") ? "▴" : "▾"}</button></div>
+  box.innerHTML = `<div class="thead" id="tHead"><span></span><button class="ib" aria-label="${min ? "展開" : "收合"}">${min ? "▴" : "▾"}</button></div>
+    ${min && cur ? `<div class="hbar"><i style="width:${cur.pct}%"></i></div>` : ""}
     <ul class="tlist"></ul><div class="tfoot"></div>`;
   box.querySelector(".thead span").textContent = head;
   const ul = box.querySelector(".tlist");
@@ -451,7 +462,8 @@ addEventListener("drop", e => {
 
 /* ---------- 拖卡片到資料夾 = 移動 ---------- */
 function makeDraggable(c, it){
-  if (!canManage()) return;
+  // 觸控螢幕不開拖拉：長按會被拿來多選，兩個會打架
+  if (!canManage() || isTouch()) return;
   c.draggable = true;
   c.addEventListener("dragstart", e => {
     if (selecting){ e.preventDefault(); return; }
@@ -550,10 +562,12 @@ async function deleteFolder(d){
 }
 
 /* ---------- 批量管理 ---------- */
+// 進出多選、全選都只改打勾的樣子，不重畫整個畫面（重畫會讓所有網頁縮圖重新載入，手機上很耗流量）
+const syncSelMarks = () => document.querySelectorAll(".card[data-key]").forEach(c => c.classList.toggle("selected", SEL.has(c.dataset.key)));
 function setSelecting(on){
   selecting = on; SEL.clear();
   document.body.classList.toggle("selecting", on);
-  closeMenu(); applyFilter(); updateSelbar();
+  syncSelMarks(); closeMenu(); updateSelbar();
 }
 function toggleSel(key, el){
   SEL.has(key) ? SEL.delete(key) : SEL.add(key);
@@ -574,7 +588,7 @@ function updateSelbar(){
   $("selCount").textContent = n ? `已選 ${n} 項` : "點卡片來選取";
   $("selAll").textContent = RENDERED.length && RENDERED.every(k => SEL.has(k)) ? "取消全選" : "全選";
   const b = s => document.querySelector(`[data-bulk="${s}"]`);
-  b("move").disabled = b("del").disabled = !(dirs.length + files.length);
+  b("move").disabled = b("del").disabled = b("dl").disabled = !(dirs.length + files.length);
   ["cat", "pin", "hide"].forEach(s => b(s).disabled = !f.length);   // 這三個只對網頁有用
   b("pin").textContent = f.length && f.every(x => CFG.pinned.includes(x.rel)) ? "📌 取消置頂" : "📌 置頂";
   b("hide").textContent = f.length && f.every(x => CFG.hidden.includes(x.rel)) ? "👁 顯示" : "🙈 隱藏";
@@ -584,7 +598,7 @@ $("selDone").onclick = () => setSelecting(false);
 $("selAll").onclick = () => {
   const all = RENDERED.length && RENDERED.every(k => SEL.has(k));
   RENDERED.forEach(k => all ? SEL.delete(k) : SEL.add(k));
-  applyFilter();
+  syncSelMarks(); updateSelbar();
 };
 // 排進佇列後馬上離開多選模式，不用等它做完就能繼續操作
 function runBulk(label, fn, desc){ const p = run(label, fn, desc); setSelecting(false); return p; }
@@ -637,7 +651,26 @@ const BULK = {
     }, `把 ${files.length} 個網頁的分類改成「${name || "未分類"}」`);
   },
   pin(){ bulkToggle("pinned", "置頂"); },
-  hide(){ bulkToggle("hidden", "隱藏"); }
+  hide(){ bulkToggle("hidden", "隱藏"); },
+  // 多選下載：全部打包成一個 zip；同名的項目會自動加上 (2)、(3)
+  dl(){
+    const {dirs, files} = selTargets(), total = dirs.length + files.length;
+    const d = new Date(), stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+    const zipName = total === 1 && dirs.length ? baseName(dirs[0]) + ".zip" : `網頁下載-${stamp}.zip`;
+    download(`下載 ${total} 個項目（${zipName}）`, tree => {
+      const used = new Set(), m = treeMap(tree), out = [];
+      const uniq = n => {
+        let name = n, k = 2;
+        const dot = n.lastIndexOf("."), stem = dot > 0 ? n.slice(0, dot) : n, ext = dot > 0 ? n.slice(dot) : "";
+        while (used.has(name)) name = `${stem} (${k++})${ext}`;
+        used.add(name); return name;
+      };
+      files.forEach(it => { const n = m.get(it.path); if (n) out.push({sha: n.sha, name: uniq(it.file)}); });
+      dirs.forEach(dir => out.push(...folderEntries(tree, dir, uniq(baseName(dir)))));
+      return out;
+    }, zipName);
+    setSelecting(false);
+  }
 };
 // 全部都已置頂（或隱藏）就全部取消，否則全部加上；只存一次 portal.json
 async function bulkToggle(key, label){
@@ -648,7 +681,7 @@ async function bulkToggle(key, label){
     if (allIn && i >= 0) CFG[key].splice(i, 1);
     if (!allIn && i < 0) CFG[key].push(x.rel);
   });
-  try { await saveConfig(); toast(`✓ 已${allIn ? "取消" : ""}${label} ${files.length} 個網頁`); setSelecting(false); }
+  try { await saveConfig(); toast(`✓ 已${allIn ? "取消" : ""}${label} ${files.length} 個網頁`); setSelecting(false); applyFilter(); }
   catch(e){ CFG[key] = before; toast("✗ 儲存失敗：" + e.message); }
 }
 document.querySelectorAll("[data-bulk]").forEach(b => b.onclick = () => BULK[b.dataset.bulk]());
@@ -798,6 +831,97 @@ $("eHist").onclick = async () => {
     });
   }catch(e){ $("mBody").innerHTML = `<p class="hint">讀取失敗：${escText(e.message)}</p>`; }
 };
+
+/* ---------- 下載（只有管理模式）----------
+   單一網頁直接存成 .html；多檔案網頁、資料夾、多選的項目打包成 .zip。
+   打包完全在瀏覽器裡做，檔案不會經過其他網站。下載只是讀取，不用排隊，會直接顯示在進度面板。 */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(b){ let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+// 產生 ZIP（不壓縮，檔名用 UTF-8，中文檔名在 Windows / Mac 都能正常顯示）
+function makeZip(files){
+  const enc = new TextEncoder(), parts = [], central = [];
+  const d = new Date();
+  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  let offset = 0;
+  for (const f of files){
+    const name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+    h.setUint16(10, time, true); h.setUint16(12, date, true); h.setUint32(14, crc, true);
+    h.setUint32(18, size, true); h.setUint32(22, size, true); h.setUint16(26, name.length, true);
+    parts.push(h.buffer, name, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint16(12, time, true); c.setUint16(14, date, true); c.setUint32(16, crc, true);
+    c.setUint32(20, size, true); c.setUint32(24, size, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+    central.push(c.buffer, name);
+    offset += 30 + name.length + size;
+  }
+  const cSize = central.reduce((s, b) => s + b.byteLength, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cSize, true); e.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, e.buffer], {type: "application/zip"});
+}
+const b64ToBytes = b => Uint8Array.from(atob(b.replace(/\n/g, "")), c => c.charCodeAt(0));
+const fmtSize = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+function saveBlob(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+// 在進度面板顯示一筆「不用排隊」的工作
+function trackTask(desc){
+  const t = {id: ++taskSeq, label: "下載", desc, status: "running", detail: "準備中…", pct: 5, resolve(){}};
+  TASKS.push(t); showTasksPanel(); renderTasks();
+  return {
+    set(detail, pct){ t.detail = detail; if (pct != null) t.pct = pct; renderTasks(); },
+    done(msg){ t.status = "done"; t.detail = msg; t.pct = 100; renderTasks(); },
+    fail(msg){ t.status = "failed"; t.detail = msg; $("tasks").classList.remove("min"); renderTasks(); toast("✗ 下載失敗：" + msg); }
+  };
+}
+// build(tree) 回傳 [{sha, name}]；zipName 是 null 時直接存成單一檔案
+async function download(desc, build, zipName){
+  if (needToken()) return;
+  const tk = trackTask(desc);
+  try{
+    const entries = await build(await getTree());
+    if (!entries.length) throw new Error("裡面沒有可以下載的檔案");
+    let done = 0;
+    const files = await mapPool(entries, 4, async e => {
+      const data = b64ToBytes((await gh(`/git/blobs/${e.sha}`)).content);
+      tk.set(`讀取檔案 ${++done}/${entries.length}`, 5 + Math.round(done / entries.length * 85));
+      return {name: e.name, data};
+    });
+    tk.set("打包中…", 95);
+    const blob = zipName ? makeZip(files) : new Blob([files[0].data], {type: "text/html"});
+    const name = zipName || files[0].name;
+    saveBlob(blob, name);
+    tk.done(`✓ 已下載 ${name}（${files.length > 1 ? files.length + " 個檔案，" : ""}${fmtSize(blob.size)}）`);
+  }catch(e){ tk.fail(e.message); }
+}
+// 資料夾裡的檔案（不含佔位用的 .keep），放在 zip 裡的「prefix/…」
+function folderEntries(tree, d, prefix = baseName(d)){
+  const pre = relPath(d);
+  return blobsUnder(tree, pre).filter(n => baseName(n.path) !== ".keep")
+    .map(n => ({sha: n.sha, name: prefix + n.path.slice(pre.length)}));
+}
+function downloadFile(it){
+  download(`下載「${it.file}」`, tree => {
+    const n = treeMap(tree).get(it.path);
+    if (!n) throw new Error(`找不到 ${it.rel}，可能已經被移動或刪除了`);
+    return [{sha: n.sha, name: it.file}];
+  }, null);
+}
+function downloadFolder(d){
+  download(`下載「${baseName(d)}」.zip`, tree => folderEntries(tree, d), baseName(d) + ".zip");
+}
 
 /* ---------- 手機：編輯器的「程式碼 / 預覽」切換、右下角「＋」---------- */
 function setEditorPane(pane){

@@ -61,6 +61,47 @@ function detectRepo(){
 const isAdmin = () => document.body.classList.contains("admin");
 const canManage = () => isAdmin() && !!LS.get("token");
 const isMobile = () => matchMedia("(max-width:700px)").matches;
+const isTouch = () => matchMedia("(hover:none)").matches;
+
+/* ---------- 手機：長按卡片進入多選 ---------- */
+let suppressClickUntil = 0;
+// 長按完放開時會再觸發一次 click，要擋掉，不然剛選到的又會被取消
+document.addEventListener("click", e => {
+  if (Date.now() < suppressClickUntil){ e.stopPropagation(); e.preventDefault(); }
+}, true);
+// 長按觸發後畫面會重畫、原本的卡片被換掉，所以「手指放開」要在整個頁面上聽；放開後再擋 0.4 秒的 click
+const endPress = () => { if (suppressClickUntil > Date.now() + 1000) suppressClickUntil = Date.now() + 400; };
+document.addEventListener("pointerup", endPress, true);
+document.addEventListener("pointercancel", endPress, true);
+// 不重畫整個畫面，只把這張卡片打勾（重畫會讓所有網頁縮圖重新載入）
+function longPressSelect(key, el){
+  if (!selecting) setSelecting(true);
+  SEL.add(key); el.classList.add("selected"); updateSelbar();
+  if (navigator.vibrate) navigator.vibrate(15);
+}
+function addLongPress(el, key){
+  let timer = null, sx = 0, sy = 0;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  el.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "touch" || !canManage() || selecting) return;
+    if (!e.isPrimary){ cancel(); return; }   // 兩指縮放時不算長按
+    sx = e.clientX; sy = e.clientY;
+    timer = setTimeout(() => { timer = null; suppressClickUntil = Date.now() + 10000; longPressSelect(key, el); }, 480);
+  });
+  el.addEventListener("pointermove", e => { if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel(); });
+  el.addEventListener("pointerup", cancel);
+  el.addEventListener("pointercancel", cancel);   // 開始捲動畫面時會觸發這個
+  // Android 長按會跳出系統選單，管理模式下擋掉
+  el.addEventListener("contextmenu", e => { if (canManage() && isTouch()) e.preventDefault(); });
+}
+
+/* ---------- 縮圖：捲到附近才載入；手機上捲遠了就卸載，省記憶體和流量 ---------- */
+const saveData = !!navigator.connection?.saveData;   // 手機開了「節省數據」就不載入網頁縮圖
+const thumbIO = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => {
+  const f = e.target;
+  if (e.isIntersecting){ if (!f.dataset.on){ f.src = f.dataset.src; f.dataset.on = "1"; } }
+  else if (isMobile() && f.dataset.on){ f.src = "about:blank"; delete f.dataset.on; }
+}), {rootMargin: "600px 0px"}) : null;
 
 /* ---------- GitHub API ---------- */
 async function gh(path, opts = {}){
@@ -319,6 +360,7 @@ function render(folders, files, searching){
   $("count").textContent = searching ? `${files.length} 個結果`
     : [folders.length && `${folders.length} 個資料夾`, `${files.length} 個網頁`].filter(Boolean).join(" · ");
   const grid = $("grid"); grid.innerHTML = "";
+  if (thumbIO) thumbIO.disconnect();   // 舊卡片已經拿掉了，不用再追蹤
   RENDERED = [...folders.map(d => "d:" + d), ...files.map(f => "f:" + f.rel)];
   if (selecting) updateSelbar();
   if (!folders.length && !files.length){
@@ -341,7 +383,7 @@ function render(folders, files, searching){
 
 function folderCard(d, i, view){
   const c = document.createElement("div");
-  c.className = "card folder"; c.tabIndex = 0; c.setAttribute("role", "button");
+  c.className = "card folder"; c.tabIndex = 0; c.setAttribute("role", "button"); c.dataset.key = "d:" + d;
   c.style.animationDelay = `${Math.min(i, 20) * 35}ms`;
   const n = visibleFiles().filter(f => inFolder(f.dir, d)).length, sub = subFolders(d).length;
   c.innerHTML = `${view === "grid" ? '<div class="thumb fthumb">📁</div>' : ""}
@@ -360,6 +402,7 @@ function folderCard(d, i, view){
   };
   c.onkeydown = e => { if (e.key === "Enter" && e.target === c) selecting ? toggleSel("d:" + d, c) : openFolder(d); };
   if (SEL.has("d:" + d)) c.classList.add("selected");
+  addLongPress(c, "d:" + d);
   makeDropTarget(c, d);
   return c;
 }
@@ -368,7 +411,7 @@ function fileCard(it, i, view, searching){
   const pinned = CFG.pinned.includes(it.rel), hidden = CFG.hidden.includes(it.rel), proj = asProj(it);
   const c = document.createElement("div");
   c.className = "card" + (pinned ? " pinned" : "") + (hidden ? " is-hidden" : "");
-  c.tabIndex = 0; c.setAttribute("role", "button");
+  c.tabIndex = 0; c.setAttribute("role", "button"); c.dataset.key = "f:" + it.rel;
   c.style.animationDelay = `${Math.min(i, 20) * 35}ms`;
   c.innerHTML = `
     ${view === "grid" ? '<div class="thumb"></div>' : ""}
@@ -395,9 +438,15 @@ function fileCard(it, i, view, searching){
       const img = document.createElement("img");
       img.src = it.image; img.alt = ""; img.loading = "lazy"; img.draggable = false;
       thumb.appendChild(img);
+    } else if (saveData){
+      const ph = document.createElement("div"); ph.className = "ph";
+      ph.textContent = [...it.title][0] || "?";
+      thumb.appendChild(ph);
     } else {
       const f = document.createElement("iframe");
-      f.src = encPath(it.path); f.loading = "lazy"; f.tabIndex = -1; f.setAttribute("aria-hidden", "true");
+      f.loading = "lazy"; f.tabIndex = -1; f.setAttribute("aria-hidden", "true");
+      f.dataset.src = encPath(it.path);
+      if (thumbIO) thumbIO.observe(f); else f.src = f.dataset.src;
       thumb.appendChild(f);
     }
   }
@@ -411,6 +460,7 @@ function fileCard(it, i, view, searching){
   };
   c.onkeydown = e => { if (e.key === "Enter" && e.target === c) selecting ? toggleSel("f:" + it.rel, c) : openViewer(it); };
   if (SEL.has("f:" + it.rel)) c.classList.add("selected");
+  addLongPress(c, "f:" + it.rel);
   makeDraggable(c, it);
   return c;
 }
@@ -431,6 +481,7 @@ function fileMenuItems(it){
       ["✎", "重新命名資料夾", () => renameFolder(it.project)]);
     items.push(
       ["📂", "移動到…", () => proj ? moveFolderTo(it.project) : moveFileTo(it)],
+      ["⬇", proj ? "下載（整個資料夾 .zip）" : "下載", () => proj ? downloadFolder(it.project) : downloadFile(it)],
       [hidden ? "👁" : "🙈", hidden ? "重新顯示" : "隱藏", () => toggleList("hidden", it)],
       "-", ["🗑", proj ? "刪除（整個資料夾）" : "刪除", () => proj ? deleteFolder(it.project) : removePage(it), "danger"]);
   }
@@ -443,6 +494,7 @@ function folderMenuItems(d){
   if (isAdmin()) items.push("-",
     ["✎", "重新命名", () => renameFolder(d)],
     ["📂", "移動到…", () => moveFolderTo(d)],
+    ["⬇", "下載（.zip）", () => downloadFolder(d)],
     "-", ["🗑", "刪除資料夾", () => deleteFolder(d), "danger"]);
   return items;
 }
@@ -511,34 +563,42 @@ function openViewer(it){
 $("vCopy").onclick = () => viewing && copyText(pageUrl(viewing));
 $("vClose").onclick = () => closeAll();
 
-/* 打開預覽或編輯器時記一筆瀏覽紀錄，按手機的「返回」會關掉視窗，而不是離開入口 */
+/* 打開預覽、編輯器、對話框（手機）時記一筆瀏覽紀錄：按手機的「返回」會關掉最上面那一層，而不是離開入口 */
 let eOriginal = "", overlayPushed = false;
+const anyOverlay = () => ["modal", "viewer", "editorView"].some(id => $(id).classList.contains("open"));
 function pushOverlay(){ if (!overlayPushed){ history.pushState({overlay: 1}, ""); overlayPushed = true; } }
+// 全部都關掉了，就把剛剛多記的那筆紀錄退回去
+function releaseOverlay(){ if (overlayPushed && !anyOverlay()){ overlayPushed = false; history.back(); } }
 function closeAll(fromPop){
-  const ed = $("editorView").classList.contains("open"), vw = $("viewer").classList.contains("open");
+  const ed = $("editorView").classList.contains("open");
   if (ed && $("eText").value !== eOriginal && !confirm("還沒儲存的修改會不見，確定要關閉嗎？")) return false;
   $("viewer").classList.remove("open"); $("vFrame").src = "about:blank";
   $("editorView").classList.remove("open");
   document.body.classList.remove("noscroll");
-  if (!fromPop && overlayPushed && (ed || vw)){ overlayPushed = false; history.back(); }
+  if (!fromPop) releaseOverlay();
   return true;
 }
 addEventListener("popstate", () => {
+  closeMenu();
   if (!overlayPushed) return;
   overlayPushed = false;
-  closeMenu();
-  if ($("modal").classList.contains("open")) closeModal();
-  if (!closeAll(true)) pushOverlay();   // 有沒存的修改、選擇不關閉時，留在編輯器
+  if ($("modal").classList.contains("open")) closeModal(true);
+  else if (!closeAll(true)){ pushOverlay(); return; }   // 有沒存的修改、選擇不關閉時，留在編輯器
+  if (anyOverlay()) pushOverlay();                      // 下面還有一層（例如編輯器上的版本紀錄），下次返回再關
 });
 
 /* ---------- 小對話框 ---------- */
 let modalResolve = null;
-function openModal(title, html){ $("mTitle").textContent = title; $("mBody").innerHTML = html; $("modal").classList.add("open"); }
-function closeModal(){
+function openModal(title, html){
+  $("mTitle").textContent = title; $("mBody").innerHTML = html; $("modal").classList.add("open");
+  if (isMobile()) pushOverlay();
+}
+function closeModal(fromPop){
   $("modal").classList.remove("open"); $("mBody").innerHTML = "";
   const r = modalResolve; modalResolve = null; if (r) r(null);
+  if (!fromPop) releaseOverlay();
 }
-$("mClose").onclick = closeModal;
+$("mClose").onclick = () => closeModal();
 $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;

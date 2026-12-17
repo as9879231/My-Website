@@ -171,7 +171,7 @@
 
   /* 「⋯」選單 */
   .menu{position:fixed;z-index:12;min-width:190px;background:var(--card);border:1.5px solid var(--ink);
-    border-radius:12px;box-shadow:4px 4px 0 var(--ink);padding:6px;display:none}
+    border-radius:12px;box-shadow:4px 4px 0 var(--ink);padding:6px;display:none;max-height:calc(100vh - 16px);overflow-y:auto}
   .menu.open{display:block;animation:pop .14s ease}
   .menu button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:transparent;font:inherit;
     font-size:14px;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--ink);text-align:left}
@@ -228,6 +228,12 @@
   .tfoot{display:flex;gap:8px;padding:0 10px 10px;justify-content:flex-end}
   .tfoot:empty{display:none}
   .tfoot .btn{padding:4px 12px;font-size:12px}
+  .hbar{height:3px;background:var(--line);margin:-4px 14px 8px;border-radius:3px;overflow:hidden}
+  .hbar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+  .thead span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .thumb .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:var(--serif);font-weight:900;font-size:56px;color:var(--accent);
+    background:repeating-linear-gradient(135deg,var(--accent-soft) 0 12px,#fff 12px 24px)}
   .spin{display:inline-block;animation:spin 1s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
   body.selecting .tasks{bottom:130px}
@@ -360,6 +366,13 @@
     .tasks{left:10px;right:10px;width:auto;max-width:none;bottom:calc(146px + env(safe-area-inset-bottom))}
     body.selecting .tasks{bottom:calc(150px + env(safe-area-inset-bottom))}
     .tasks .tlist{max-height:30vh}
+    .tasks .thead{padding:12px 10px 12px 14px;font-size:14px}
+    .tasks .ib{padding:6px 12px;font-size:14px}
+    .tfoot .btn{padding:8px 16px;font-size:14px}
+
+    /* 選單太長時可以捲動，不會超出畫面 */
+    .menu{max-height:min(80vh,calc(var(--vvh,100vh) - 40px));overflow-y:auto;overscroll-behavior:contain}
+    .mbox{overscroll-behavior:contain}
 
     /* 鍵盤跳出來時，對話框和編輯器往上移到鍵盤上方（--kb 由 app.js 計算） */
     .modal{padding-bottom:var(--kb,0px)}
@@ -390,6 +403,9 @@
     .card:hover{transform:none;box-shadow:none}
     .card.pinned:hover{box-shadow:4px 4px 0 var(--accent)}
     .card:active{transform:scale(.985)}
+    /* 管理模式長按卡片是多選：不要跳出「複製文字」的選取和 iPhone 的預覽選單 */
+    body.admin .card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+    .card, .btn, .ib, .chip, .menu button{-webkit-tap-highlight-color:transparent}
   }
   @media print{.bar,.chips,.crumbbar .admin-only,.viewer,.panel,.tools,.toast,.modal,.menu,.dropzone,#adminToggle{display:none!important}
     .card{animation:none;break-inside:avoid}}
@@ -417,7 +433,7 @@
     <p class="hint">Token 只存在<b>這台電腦的瀏覽器</b>，不會寫進 repo。改完後 GitHub Pages 約 1 分鐘重新部署。<br>
       <span class="desk-only">上傳：把檔案或<b>整個資料夾直接拖進視窗</b>，就會放進目前打開的資料夾；也可以用下方路徑列的「⬆ 上傳」。<br>
       移動：把網頁卡片<b>拖到資料夾或上方路徑</b>上。</span>
-      <span class="mob-only">新增、上傳：按右下角的 <b>＋</b>。移動網頁：按卡片的 <b>⋯</b> →「移動到…」。</span></p>
+      <span class="mob-only">新增、上傳：按右下角的 <b>＋</b>。移動網頁：按卡片的 <b>⋯</b> →「移動到…」。<b>長按卡片</b>可以多選。</span></p>
     <div class="fields">
       <label class="wide">GitHub Token<input id="fToken" type="password" placeholder="github_pat_…"></label>
       <label class="wide" id="repoField" hidden>偵測不到 repo，請輸入「帳號/repo名稱」
@@ -511,6 +527,7 @@
     <button class="btn" data-bulk="cat">🏷 分類</button>
     <button class="btn" data-bulk="pin">📌 置頂</button>
     <button class="btn" data-bulk="hide">🙈 隱藏</button>
+    <button class="btn" data-bulk="dl">⬇ 下載</button>
     <button class="btn danger" data-bulk="del">🗑 刪除</button>
   </div>
   <button class="btn primary" id="selDone">完成</button>
