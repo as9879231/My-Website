@@ -265,7 +265,9 @@ async function load(opts = {}){
   ALL = files; FOLDERS = result.folders; PROJECTS = projects;
   readHash();
   if (cwd && !FOLDERS.has(cwd)) cwd = "";
-  $("meta").innerHTML = `來源 <b>${escText(result.source)}</b> · 資料夾 <b>/${CONFIG.folder}</b>`;
+  // 手機上只留 repo 名稱（.m-hide 的部分會藏起來），不然整行太長會被切成「資…」
+  const src = escText(result.source).replace(/^GitHub · /, '<span class="m-hide">GitHub · </span>');
+  $("meta").innerHTML = `<span class="m-hide">來源 </span><b>${src}</b><span class="m-hide"> · 資料夾 <b>/${CONFIG.folder}</b></span>`;
   applyFilter();
 }
 
