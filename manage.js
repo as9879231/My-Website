@@ -590,8 +590,9 @@ function updateSelbar(){
   const b = s => document.querySelector(`[data-bulk="${s}"]`);
   b("move").disabled = b("del").disabled = b("dl").disabled = !(dirs.length + files.length);
   ["cat", "pin", "hide"].forEach(s => b(s).disabled = !f.length);   // 這三個只對網頁有用
-  b("pin").textContent = f.length && f.every(x => CFG.pinned.includes(x.rel)) ? "📌 取消置頂" : "📌 置頂";
-  b("hide").textContent = f.length && f.every(x => CFG.hidden.includes(x.rel)) ? "👁 顯示" : "🙈 隱藏";
+  // 只改文字，不要蓋掉圖示
+  b("pin").querySelector(".lbl").textContent = f.length && f.every(x => CFG.pinned.includes(x.rel)) ? "取消置頂" : "置頂";
+  b("hide").querySelector(".lbl").textContent = f.length && f.every(x => CFG.hidden.includes(x.rel)) ? "顯示" : "隱藏";
 }
 $("selectBtn").onclick = () => { if (!needToken()) setSelecting(!selecting); };
 $("selDone").onclick = () => setSelecting(false);
