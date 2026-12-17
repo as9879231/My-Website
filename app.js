@@ -330,6 +330,8 @@ function renderChips(scope){
 function renderCrumbs(searching){
   const nav = $("crumbs"); nav.innerHTML = "";
   const parts = cwd ? cwd.split("/") : [];
+  // 在最上層、沒有在搜尋時做記號：手機上這時路徑列只有「🏠 全部」，會藏起來
+  nav.closest(".crumbbar").classList.toggle("at-root", !parts.length && !searching);
   const mk = (label, dir, cur) => {
     const b = document.createElement("button");
     b.textContent = label; b.title = label;

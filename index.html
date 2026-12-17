@@ -328,6 +328,8 @@
     .crumbs .note{white-space:nowrap}
     .count{display:none}
     body.admin .crumbbar .admin-only{display:none!important}
+    /* 最上層時路徑列只有「🏠 全部」，手機上藏起來省空間；進到資料夾或在搜尋時才顯示 */
+    .crumbbar.at-root{display:none}
 
     /* 分類：一排左右滑 */
     .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px 16px;padding:2px 14px}
