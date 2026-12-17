@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMOS 閂鎖效應 Latch up 互動圖解</title>
+<style>
+:root{
+  --paper:#f4efe3; --ink:#1f2a36; --mute:#6b6f76; --line:#d9d1bf;
+  --p:#f3cfc2; --pp:#e08f78; --n:#cfe0f2; --np:#7aa5d6;
+  --cur:#e8590c; --metal:#4a5560;
+  --serif:"Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --mono:"Cascadia Code",Consolas,"SFMono-Regular",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.7;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:28px 28px;background-position:-1px -1px;padding-bottom:90px}
+body::before{content:"";position:fixed;inset:0;background:rgba(244,239,227,.72);z-index:-1}
+.hero{max-width:1100px;margin:0 auto;padding:56px 24px 20px}
+.tag{display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.1em;border:1.5px solid var(--ink);padding:2px 10px;border-radius:99px;transform:rotate(-1.5deg)}
+h1{font-family:var(--serif);font-size:clamp(30px,5vw,54px);line-height:1.2;margin:18px 0 12px;font-weight:900}
+h1 span{display:block;font-size:.55em;color:var(--cur);font-weight:700;margin-top:6px}
+.lede{max-width:780px;font-size:17px}
+b.n{color:#2f6db0} b.p{color:#c0462c}
+main{max-width:1100px;margin:0 auto;padding:0 24px}
+section{margin:44px 0}
+.sec-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:18px}
+.sec-head .num{font-family:var(--serif);font-size:44px;font-weight:900;color:var(--cur);line-height:1}
+.sec-head h2{font-family:var(--serif);font-size:26px;margin:0}
+.sec-head p{margin:0;color:var(--mute);font-size:14px}
+.stage{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:22px}
+@media (max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}}
+.diagram{position:relative;background:#fffaf0;border:2px solid var(--ink);border-radius:14px;padding:12px;box-shadow:6px 6px 0 var(--ink)}
+.dg-label{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--mute);text-transform:uppercase}
+#xsec{width:100%;height:auto;display:block}
+.inset{margin-top:10px;border-top:1.5px dashed var(--line);padding-top:8px;display:none}
+.inset.show{display:block;animation:pop .5s ease}
+.inset svg{width:100%;max-width:300px;height:auto;display:block;margin:0 auto}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.explain{display:flex;flex-direction:column;gap:14px}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots button{width:34px;height:34px;border-radius:50%;border:2px solid var(--ink);background:#fffaf0;font-family:var(--mono);font-weight:700;cursor:pointer;color:var(--ink)}
+.dots button.on{background:var(--ink);color:#fffaf0}
+.dots button.done{background:#ead9c4}
+.step-card{background:#fffaf0;border:2px solid var(--ink);border-radius:14px;padding:18px 20px;flex:1;animation:pop .35s ease}
+.step-card h3{font-family:var(--serif);font-size:22px;margin:0 0 8px}
+.step-card .kicker{font-family:var(--mono);font-size:12px;color:var(--cur);letter-spacing:.08em}
+.step-card p{margin:8px 0}
+.eq{display:block;font-family:var(--mono);background:#f1e6d3;border-left:4px solid var(--cur);padding:8px 12px;margin:10px 0;border-radius:4px;font-size:14px}
+.step-card ul{padding-left:20px;margin:6px 0}
+.nav{display:flex;gap:10px}
+.btn{font-family:var(--sans);font-weight:700;font-size:15px;padding:10px 18px;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:#fffaf0;cursor:pointer;box-shadow:3px 3px 0 var(--cur);transition:transform .1s}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--cur)}
+.btn.ghost{background:#fffaf0;color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.btn.hot{background:var(--cur);border-color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:default}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:18px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:14px;height:14px;border:1.5px solid var(--ink);border-radius:3px;vertical-align:-2px;margin-right:5px}
+.legend i.line{border:none;border-top:3px dashed var(--cur);height:0;width:22px;vertical-align:3px;border-radius:0}
+.region{stroke:var(--ink);stroke-width:1.5;transition:opacity .4s,stroke-width .3s}
+.dimmed .region:not(.hl){opacity:.35}
+.region.hl{stroke-width:3.5;animation:hl 1.4s ease-in-out infinite}
+@keyframes hl{50%{stroke:var(--cur)}}
+.metal{fill:none;stroke:var(--metal);stroke-width:3}
+.term{font-family:var(--mono);font-size:15px;font-weight:700;fill:var(--ink)}
+.rl{font-family:var(--mono);font-size:13px;font-weight:700;fill:var(--ink);pointer-events:none}
+.big{font-family:var(--sans);font-size:15px;font-weight:700;fill:var(--ink);opacity:.7}
+.para{opacity:0;transition:opacity .5s}
+.para.vis{opacity:1}
+.wire{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round;transition:stroke .3s}
+.wire.on{stroke:var(--cur);stroke-width:3.4;stroke-dasharray:7 7;animation:flow .6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-14}}
+.bjt circle{fill:rgba(255,250,240,.85);stroke:var(--ink);stroke-width:2}
+.bjt line,.bjt path{stroke:var(--ink);stroke-width:2.2;fill:none}
+.bjt polygon{fill:var(--ink)}
+.bjt.on circle{fill:#ffe1cc;stroke:var(--cur);stroke-width:3}
+.node{fill:var(--ink)}
+.plabel{font-family:var(--mono);font-size:12px;font-weight:700;fill:#a8360f}
+.hot .sil{animation:hot 0.9s ease-in-out infinite}
+@keyframes hot{50%{filter:drop-shadow(0 0 10px #ff3b1f) saturate(1.6)}}
+.callout{font-family:var(--sans);font-size:15px;font-weight:900;fill:#c0261a}
+.sim-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,.8fr);gap:18px}
+@media (max-width:980px){.sim-grid{grid-template-columns:minmax(0,1fr)}}
+.controls,.scope,.mini{background:#fffaf0;border:2px solid var(--ink);border-radius:14px;padding:16px;min-width:0}
+.controls label{display:block;font-size:14px;font-weight:700;margin-bottom:10px}
+.controls output{float:right;font-family:var(--mono);color:var(--cur)}
+.controls input[type=range]{width:100%;accent-color:var(--cur)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.presets{margin-top:14px;font-size:13px;color:var(--mute);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{border:1.5px solid var(--ink);background:#f1e6d3;border-radius:99px;padding:4px 10px;font-size:13px;cursor:pointer;color:var(--ink);font-family:var(--sans)}
+.status{font-family:var(--serif);font-weight:900;font-size:22px;padding:6px 12px;border-radius:8px;display:inline-block;background:#dbe9d4;border:2px solid var(--ink)}
+.status.trig{background:#ffe08a}
+.status.latch{background:#ff6b4a;color:#fff;animation:blink .7s steps(2) infinite}
+@keyframes blink{50%{background:#c0261a}}
+.chartWrap{position:relative;width:100%;height:clamp(200px,28vh,260px);overflow:hidden;margin:12px 0}
+.chartWrap canvas{position:absolute;inset:0;width:100%;height:100%}
+.readouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.readouts div{border:1.5px dashed var(--line);border-radius:8px;padding:6px 10px}
+.readouts small{display:block;color:var(--mute);font-size:12px}
+.readouts b{font-family:var(--mono);font-size:18px}
+.heat{display:flex;align-items:center;gap:10px;margin-top:10px}
+.heat small{color:var(--mute);white-space:nowrap}
+.heat .bar{flex:1;height:12px;border:1.5px solid var(--ink);border-radius:99px;overflow:hidden;background:#fff}
+#heatbar{height:100%;width:0;background:linear-gradient(90deg,#f5c542,#e8590c,#b3140b);transition:width .2s}
+.heat b{font-family:var(--mono);min-width:70px;text-align:right}
+.mini svg{width:100%;height:auto;max-width:260px;display:block;margin:0 auto}
+.note{background:#fffaf0;border:2px solid var(--ink);border-left:8px solid var(--cur);border-radius:10px;padding:12px 16px;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:860px){.cards{grid-template-columns:minmax(0,1fr)}}
+.cards article{background:#fffaf0;border:2px solid var(--ink);border-radius:12px;padding:14px 16px;transition:transform .2s}
+.cards article:nth-child(odd){transform:rotate(-.6deg)}
+.cards article:nth-child(even){transform:rotate(.5deg)}
+.cards article:hover{transform:translateY(-3px) rotate(0)}
+.cards h3{font-family:var(--serif);margin:0 0 6px;font-size:18px}
+.cards p{margin:0 0 8px;font-size:14px}
+.cards em{font-style:normal;font-family:var(--mono);font-size:12px;background:var(--ink);color:#fffaf0;padding:2px 8px;border-radius:4px}
+.q{background:#fffaf0;border:2px solid var(--ink);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.q h4{margin:0 0 8px;font-size:16px}
+.q button{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 12px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;cursor:pointer;font-family:var(--sans);font-size:14px;color:var(--ink)}
+.q button.right{background:#cfe8c4}
+.q button.wrong{background:#f6c6bb}
+.q .why{font-size:14px;color:var(--mute);margin-top:6px;display:none}
+.q.answered .why{display:block}
+footer{max-width:1100px;margin:30px auto 0;padding:16px 24px;font-family:var(--serif);font-size:17px;border-top:2px solid var(--ink)}
+.dl{position:fixed;top:14px;right:14px;z-index:5}
+.modal{position:fixed;inset:0;background:rgba(31,42,54,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
+.modal.show{display:flex}
+.modal-box{background:#fffaf0;border:2px solid var(--ink);border-radius:14px;box-shadow:6px 6px 0 var(--ink);padding:18px 20px;width:min(760px,100%);max-height:88vh;display:flex;flex-direction:column}
+.modal-box h3{font-family:var(--serif);margin:0 0 6px;font-size:22px}
+.modal-box ol{margin:0 0 10px;padding-left:20px;font-size:14px}
+.modal-box code{font-family:var(--mono);background:#f1e6d3;padding:1px 6px;border-radius:4px}
+#srcText{flex:1;min-height:200px;width:100%;font-family:var(--mono);font-size:12px;border:1.5px solid var(--ink);border-radius:8px;padding:10px;background:#fff;color:var(--ink);resize:vertical;margin-bottom:10px}
+@media print{
+  body{padding-bottom:0}
+  .nav,.dots,.controls,.btns,#sim,.dl{display:none}
+  .inset{display:block}
+  section{break-inside:avoid}
+  .diagram,.step-card,.cards article{box-shadow:none}
+}
+</style>
+<style>@media (prefers-color-scheme:dark) { #dia-made-with-badge { background:rgba(44,44,44,0.93) !important; box-shadow:0 2px 8px rgba(0,0,0,0.4) !important; } #dia-made-with-badge img { filter:invert(1) !important; } } @media print {  @page { margin: 0; padding: 0.5in; }  *, *::before, *::after { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }  h1, h2, h3, h4, h5, h6 { break-after: avoid; break-inside: avoid; }  img, svg, canvas, figure, table, pre, blockquote, iframe, video, li, dt, dd, tr { break-inside: avoid; }  p { orphans: 3; widows: 3; }  thead { display: table-header-group; }  nav, .no-print, button { display: none !important; }  #dia-made-with-badge-container { display:none !important; }}</style><style id="dia-annotation-style">
+            .dia-annotation-btn {
+                position: absolute;
+                z-index: 9999;
+                height: 30px;
+                padding: 0 12px 0 10px;
+                border: none; border-radius: 8px;
+                -webkit-appearance: none; appearance: none;
+                background-color: #fff !important;
+                background-image: none !important;
+                opacity: 1 !important;
+                mix-blend-mode: normal !important;
+                isolation: isolate;
+                color: #1d1d1f;
+                box-shadow: 0 2px 10px rgba(0,0,0,0.18);
+                cursor: pointer;
+                user-select: none;
+                display: inline-flex; align-items: center; gap: 6px;
+                font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+                font-size: 13px; font-weight: 500;
+                transition: background-color 0.15s ease;
+                pointer-events: auto;
+                white-space: nowrap;
+            }
+            .dia-annotation-btn:hover { background-color: #f0f0f3 !important; }
+            .dia-annotation-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+            .dia-annotation-badge {
+                position: absolute;
+                z-index: 9998;
+                display: flex; align-items: center; justify-content: center;
+                background: #007AFF; color: #fff;
+                font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+                font-size: 11px; font-weight: 600;
+                min-width: 18px; height: 18px;
+                border-radius: 9px; padding: 0 5px;
+                cursor: pointer; user-select: none;
+                line-height: 1;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            }
+            /* Delete-mode variant for direct-edit badges: shown while the stamped
+               block is focused so the user can one-click dismiss the pending edit. */
+            .dia-annotation-badge.dia-annotation-badge-delete {
+                background: #FF3B30;
+                padding: 0;
+                min-width: 20px;
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+            }
+            .dia-annotation-badge.dia-annotation-badge-delete svg {
+                width: 11px;
+                height: 11px;
+                fill: currentColor;
+            }
+            .dia-annotation-highlight {
+                background: rgba(255, 230, 0, 0.45);
+                border-radius: 2px;
+                box-decoration-break: clone;
+                -webkit-box-decoration-break: clone;
+            }
+            /* Applied to a stamped contenteditable block while its text differs from
+               the original snapshot. Matches the annotation highlight so users get
+               consistent visual confirmation that their change is queued. */
+            [data-dia-edit-id].dia-direct-edit-active {
+                background: rgba(255, 230, 0, 0.45);
+                border-radius: 2px;
+            }
+            /* Used when the selection spans element boundaries and we can't cleanly
+               wrap it in a single inline span. One absolutely-positioned rect sized
+               to the range's bounding box, with a translucent fill + opaque stroke. */
+            .dia-annotation-highlight-overlay {
+                position: absolute;
+                background: rgba(255, 230, 0, 0.45);
+                border: 1px solid #e6be00;
+                border-radius: 3px;
+                pointer-events: none;
+                box-sizing: border-box;
+                z-index: 9997;
+            }
+            .dia-annotation-popover {
+                position: absolute; z-index: 9999;
+                background: #fff; border-radius: 8px;
+                box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+                padding: 6px;
+                min-width: 320px; max-width: 420px;
+                font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+                font-size: 13px; color: #1d1d1f;
+                display: flex; flex-direction: row; align-items: flex-end;
+                gap: 4px;
+                transition: opacity 0.15s ease;
+            }
+            .dia-annotation-popover.single-line { align-items: center; }
+            .dia-annotation-popover textarea {
+                flex: 1;
+                min-width: 0;
+                min-height: 28px;
+                max-height: 120px;
+                border: none;
+                background: transparent;
+                padding: 6px 8px; font-size: 13px;
+                font-family: inherit; resize: none; outline: none;
+                box-sizing: border-box;
+                color: inherit;
+                line-height: 1.4;
+            }
+            .dia-annotation-popover-actions {
+                display: flex; gap: 4px; padding-bottom: 4px;
+                align-items: center; flex-shrink: 0;
+            }
+            .dia-annotation-popover.single-line .dia-annotation-popover-actions { padding-bottom: 0; }
+            .dia-annot-send, .dia-annot-edit, .dia-annot-trash {
+                border: none; background: transparent; cursor: pointer;
+                -webkit-appearance: none; appearance: none;
+                width: 28px; height: 28px; padding: 4px;
+                border-radius: 6px;
+                display: flex; align-items: center; justify-content: center;
+                box-sizing: border-box;
+                color: rgba(0,0,0,0.55);
+            }
+            .dia-annot-send:hover, .dia-annot-edit:hover { background: rgba(0,0,0,0.06); }
+            .dia-annot-send svg, .dia-annot-edit svg, .dia-annot-trash svg { width: 16px; height: 16px; flex-shrink: 0; }
+            .dia-annot-trash { color: #FF3B30; }
+            .dia-annot-trash:hover { background: rgba(255,59,48,0.1); }
+            .dia-annot-done {
+                border: none; cursor: pointer;
+                -webkit-appearance: none; appearance: none;
+                width: 28px; height: 28px; padding: 0;
+                border-radius: 50%;
+                display: flex; align-items: center; justify-content: center;
+                box-sizing: border-box;
+                background: #000; color: #fff;
+            }
+            .dia-annot-done:hover { opacity: 0.85; }
+            .dia-annot-done svg { width: 14px; height: 14px; flex-shrink: 0; }
+            .dia-annot-send[disabled], .dia-annot-done[disabled] {
+                opacity: 0.35; cursor: default;
+            }
+            .dia-annot-send[disabled]:hover, .dia-annot-done[disabled]:hover { background: transparent; opacity: 0.35; }
+            @media (prefers-color-scheme: dark) {
+                .dia-annotation-btn { background-color: #2c2c2e !important; color: #f5f5f7; }
+                .dia-annotation-btn:hover { background-color: #3a3a3c !important; }
+                .dia-annotation-highlight { background: rgba(255, 214, 0, 0.35); }
+                [data-dia-edit-id].dia-direct-edit-active { background: rgba(255, 214, 0, 0.35); }
+                .dia-annotation-highlight-overlay { background: rgba(255, 214, 0, 0.35); border-color: #ffcc00; }
+                .dia-annotation-popover { background: #2c2c2e; color: #f5f5f7; }
+                .dia-annot-send, .dia-annot-edit { color: rgba(255,255,255,0.6); }
+                .dia-annot-send:hover, .dia-annot-edit:hover { background: rgba(255,255,255,0.08); }
+                .dia-annot-trash { color: #FF453A; }
+                .dia-annot-trash:hover { background: rgba(255,69,58,0.15); }
+                .dia-annot-done { background: #fff; color: #000; }
+            }
+            @media print {
+                .dia-annotation-btn, .dia-annotation-popover, .dia-annotation-badge, .dia-annotation-highlight, .dia-annotation-highlight-overlay, [data-dia-edit-id].dia-direct-edit-active { background: transparent !important; }
+                .dia-annotation-btn, .dia-annotation-popover, .dia-annotation-badge, .dia-annotation-highlight-overlay { display: none !important; }
+            }
+        </style></head>
+<body>
+<button class="btn ghost dl" id="dlBtn">⬇ 取得網頁程式碼</button>
+<div class="modal" id="srcModal">
+  <div class="modal-box">
+    <h3 data-dia-edit-id="3103ac8f-bc73-474e-b3eb-706a205ed697">把這個網頁帶走</h3>
+    <ol>
+      <li data-dia-edit-id="1ae95058-bda1-41be-9763-9bbff9f2e699">按「複製全部程式碼」</li>
+      <li data-dia-edit-id="aff1d5bd-bea6-4b06-9084-deeca556a584">打開<b>記事本</b>，貼上（Ctrl+V）</li>
+      <li data-dia-edit-id="42a24476-f0f3-4b2d-b804-8c5ca073f833">「另存新檔」，檔名打 <code>latchup.html</code>，存檔類型選「所有檔案」，編碼選 <b>UTF-8</b></li>
+      <li data-dia-edit-id="795c3e51-b506-41b0-94fc-90818344ce5f">之後點兩下這個檔案，就會用瀏覽器打開</li>
+    </ol>
+    <textarea id="srcText" readonly="" spellcheck="false"></textarea>
+    <div class="btns">
+      <button class="btn hot" id="srcCopy">📋 複製全部程式碼</button>
+      <button class="btn ghost" id="srcClose">關閉</button>
+    </div>
+  </div>
+</div>
+<header class="hero">
+  <div class="tag">工程筆記 · 半導體元件</div>
+  <h1 data-dia-edit-id="0b13a4b6-7a75-47a9-9fe7-7606bc2c1dac">為什麼晶片會「自己短路」？<br><span>CMOS 的閂鎖效應 Latch-up</span></h1>
+  <p class="lede" data-dia-edit-id="e8a09b18-d663-4719-aa10-aec172d24dcd">單一顆 MOSFET 不會 latch-up。問題出在 CMOS 把 <b class="n">NMOS</b> 和 <b class="p">PMOS</b> 做在同一塊矽上，矽裡面因此<b>多出一條 P-N-P-N 的路徑</b>，等於藏了一顆閘流體（SCR）。這顆 SCR 被觸發後會自己維持導通，VDD 到 GND 之間就像被短路一樣，電流大到可能把晶片燒掉。</p>
+</header>
+
+<main>
+<section id="steps">
+  <div class="sec-head"><span class="num">01</span><h2 data-dia-edit-id="152e772c-8b37-426d-912e-0e1624511d48">一步一步拆解</h2><p data-dia-edit-id="76e47a04-812b-4de1-9d06-83bf20acc85d">按「下一步」或用鍵盤 ← → 切換</p></div>
+  <div class="stage">
+    <div class="diagram">
+      <div class="dg-label">CMOS 反相器剖面圖</div>
+      <svg id="xsec" viewBox="0 0 800 410" aria-label="CMOS 剖面圖"></svg>
+      <div class="inset" id="insetWrap">
+        <div class="dg-label">等效電路</div>
+        <svg id="scr1" viewBox="0 0 340 380"></svg>
+      </div>
+    </div>
+    <div class="explain">
+      <div class="dots" id="dots"></div>
+      <div class="step-card" id="stepCard" style=""></div>
+      <div class="nav">
+        <button id="prev" class="btn ghost" disabled="">← 上一步</button>
+        <button id="next" class="btn">下一步 →</button>
+      </div>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--p)"></i>P 型區</span>
+    <span><i style="background:var(--pp)"></i>P+ 重摻雜</span>
+    <span><i style="background:var(--n)"></i>N 型區</span>
+    <span><i style="background:var(--np)"></i>N+ 重摻雜</span>
+    <span><i class="line"></i>電流路徑</span>
+  </div>
+</section>
+
+<section id="sim">
+  <div class="sec-head"><span class="num">02</span><h2 data-dia-edit-id="77ba115d-54b1-45cf-9ccc-b28a23bc2521">自己動手觸發 Latch-up</h2><p data-dia-edit-id="c13e6ff4-99be-40dc-aea6-0bd4ed96c3a1">調整參數，按下觸發，看電流會不會「回不去」</p></div>
+  <div class="sim-grid">
+    <div class="controls">
+      <label>NPN 電流增益 β<sub>npn</sub> <output id="o_bn">8</output>
+        <input type="range" id="bn" min="0.5" max="50" step="0.5" value="8"></label>
+      <label>PNP 電流增益 β<sub>pnp</sub> <output id="o_bp">4</output>
+        <input type="range" id="bp" min="0.5" max="20" step="0.5" value="4"></label>
+      <label>基板電阻 R<sub>sub</sub> <output id="o_rs">1.01 kΩ</output>
+        <input type="range" id="rs" min="0" max="100" step="1" value="71"></label>
+      <label>N-well 電阻 R<sub>well</sub> <output id="o_rw">1.01 kΩ</output>
+        <input type="range" id="rw" min="0" max="100" step="1" value="71"></label>
+      <label>觸發電流大小 I<sub>trig</sub> <output id="o_it">5 mA</output>
+        <input type="range" id="it" min="0" max="25" step="0.5" value="5"></label>
+      <div class="btns">
+        <button class="btn hot" id="fire">⚡ 注入觸發脈衝</button>
+        <button class="btn ghost" id="reset">⏻ 斷電重置</button>
+      </div>
+      <div class="presets">
+        <span>快速設定：</span>
+        <button class="chip" data-preset="bad">容易出事的設計</button>
+        <button class="chip" data-preset="good">有 guard ring 的設計</button>
+      </div>
+    </div>
+    <div class="scope">
+      <div class="status" id="status">正常</div>
+      <div class="chartWrap"><canvas id="chart" width="1034" height="254"></canvas></div>
+      <div class="readouts">
+        <div><small>Q2 的 V<sub>BE</sub></small><b id="r_vbe">0.00 V</b></div>
+        <div><small>Q1 的 V<sub>EB</sub></small><b id="r_veb">0.00 V</b></div>
+        <div><small>VDD→GND 電流</small><b id="r_i">0.0 mA</b></div>
+        <div><small>迴路增益 β<sub>n</sub>·β<sub>p</sub></small><b id="r_g">32.0</b></div>
+      </div>
+      <div class="heat"><small>晶片溫度</small><div class="bar"><div id="heatbar" style="width: 0%;"></div></div><b id="r_t">25 °C</b></div>
+    </div>
+    <div class="mini">
+      <div class="dg-label">即時等效電路</div>
+      <svg id="scr2" viewBox="0 0 340 380"></svg>
+    </div>
+  </div>
+  <p class="note" id="simNote" data-dia-edit-id="e60acca6-1715-4c32-8e43-039ba0e208fc"></p>
+</section>
+
+<section id="fix">
+  <div class="sec-head"><span class="num">03</span><h2 data-dia-edit-id="87b33d80-8525-4590-a8e1-0cbd3060a278">怎麼預防？</h2><p data-dia-edit-id="3fa9c294-8e94-48ff-9433-aab93a67739e">核心只有兩招：讓迴路增益不夠大，或讓寄生電阻上的壓降到不了 0.7 V</p></div>
+  <div class="cards">
+    <article><h3 data-dia-edit-id="31cd3d70-1654-4f6c-9808-6cfb4f742fc3">Guard ring 護環</h3><p data-dia-edit-id="717c2a21-0ca5-411c-95b2-d77dedbbc41f">在 NMOS 周圍放一圈接 GND 的 P+，PMOS 周圍放一圈接 VDD 的 N+。注入的載子還沒跑到寄生 BJT 就先被護環收走。</p><em>R<sub>sub</sub>、R<sub>well</sub> ↓，β ↓</em></article>
+    <article><h3 data-dia-edit-id="3e4c215b-1684-4be8-b9ed-341c0f00f8c9">多打 well / substrate tap</h3><p data-dia-edit-id="62fdf72a-43ff-4ab0-900c-8273406ea94b">接觸點越密、離 MOSFET 越近，寄生電阻就越小，同樣的觸發電流產生的壓降也越小。</p><em>R<sub>sub</sub>、R<sub>well</sub> ↓</em></article>
+    <article><h3 data-dia-edit-id="1b309d42-81bc-4e4b-adc1-f2a4062d3dd4">拉開 NMOS 與 PMOS 的距離</h3><p data-dia-edit-id="4a2ec713-5c11-4e68-aab8-dc9202497778">橫向 NPN 的基極變寬，增益下降。代價是面積，所以 I/O 區通常比核心邏輯更保守。</p><em>β<sub>npn</sub> ↓</em></article>
+    <article><h3 data-dia-edit-id="5da735d7-a11f-46cc-bdc0-8fcf4091a5d1">磊晶層、逆向井</h3><p data-dia-edit-id="9a5c28ee-6b32-4b82-8025-e86c162f576f">低阻值的重摻雜基板上長一層薄磊晶，或用底部濃度高的 retrograde well，都能讓基板和井的電阻變很小。</p><em>R ↓，β<sub>pnp</sub> ↓</em></article>
+    <article><h3 data-dia-edit-id="ad564c35-1825-4c4c-815e-ebe328ef4c30">SOI、深溝槽隔離</h3><p data-dia-edit-id="79402ab6-38d1-4ed4-83df-567cad471de3">用絕緣層把元件整個包起來，PNPN 路徑直接被切斷，從結構上就不會 latch-up。</p><em>切斷路徑</em></article>
+    <article><h3 data-dia-edit-id="1ad18a97-b2a8-4dc4-997e-ff41dc0e0d93">電路與系統層面</h3><p data-dia-edit-id="63618ab7-465b-4e13-8abb-0da868883954">I/O 加 ESD 鉗位二極體、控制上電順序、避免訊號比 VDD 先到，電源加限流，萬一真的鎖住也不至於燒毀。</p><em>減少觸發、限制損傷</em></article>
+  </div>
+</section>
+
+<section id="quiz">
+  <div class="sec-head"><span class="num">04</span><h2 data-dia-edit-id="87db8638-24eb-4ab6-acf9-2f71fecad4f0">小測驗</h2><p data-dia-edit-id="c8094867-0e2d-42a3-bf20-eba58c3acfe8">點選答案馬上看解析</p></div>
+  <div id="quizBox"></div>
+</section>
+</main>
+<footer>重點：寄生 PNPN 加上正回授（β<sub>n</sub>·β<sub>p</sub> &gt; 1），被觸發後就自己維持導通，只有斷電或把電流降到維持電流以下才會解除。</footer>
+
+<script>
+/* ---------- SVG 繪圖：剖面圖與 SCR 等效電路 ---------- */
+function zigV(x, y1, y2, n = 6, w = 7) {
+  const s = Math.sign(y2 - y1), L = Math.abs(y2 - y1);
+  const lead = Math.min(14, L * 0.2), step = (L - 2 * lead) / n;
+  let d = `M${x} ${y1} V${y1 + s * lead}`;
+  for (let i = 0; i < n; i++) d += ` L${x + (i % 2 ? -w : w)} ${y1 + s * (lead + step * (i + 0.5))}`;
+  return d + ` L${x} ${y1 + s * (lead + step * n)} V${y2}`;
+}
+function arrow(x1, y1, x2, y2) {
+  const a = Math.atan2(y2 - y1, x2 - x1), L = 9, W = 4.5;
+  const bx = x2 - L * Math.cos(a), by = y2 - L * Math.sin(a);
+  const px = -Math.sin(a) * W, py = Math.cos(a) * W;
+  return `<polygon points="${x2},${y2} ${bx + px},${by + py} ${bx - px},${by - py}"/>`;
+}
+// d = 1：基極在左；d = -1：左右鏡像
+function bjt(id, cx, cy, type, d, cls = '') {
+  const bx = cx - 8 * d, ex = cx + 12 * d;
+  let s = `<g id="${id}" class="bjt ${cls}"><circle cx="${cx}" cy="${cy}" r="24"/>`;
+  s += `<line x1="${cx - 30 * d}" y1="${cy}" x2="${bx}" y2="${cy}"/>`;
+  s += `<line x1="${bx}" y1="${cy - 13}" x2="${bx}" y2="${cy + 13}" style="stroke-width:3.4"/>`;
+  s += `<path d="M${bx} ${cy - 6} L${ex} ${cy - 18} V${cy - 34}"/>`;
+  s += `<path d="M${bx} ${cy + 6} L${ex} ${cy + 18} V${cy + 34}"/>`;
+  if (type === 'npn') s += arrow(bx, cy + 6, bx + (ex - bx) * 0.85, cy + 6 + 12 * 0.85);
+  else s += arrow(ex, cy - 18, ex + (bx - ex) * 0.7, cy - 18 + 12 * 0.7);
+  return s + '</g>';
+}
+const W = (id, d, cls = 'para') => `<path id="${id}" class="wire ${cls}" d="${d}"/>`;
+
+function buildXsec(svg) {
+  const R = (id, x, y, w, h, fill, txt) =>
+    `<rect id="${id}" class="region" x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}"/>` +
+    (txt ? `<text class="rl" x="${x + w / 2}" y="${y + h / 2 + 5}" text-anchor="middle">${txt}</text>` : '');
+  let s = '<g class="sil">';
+  s += `<rect id="psub" class="region" x="10" y="120" width="780" height="280" rx="6" fill="var(--p)"/>`;
+  s += `<path id="nwell" class="region" fill="var(--n)" d="M420 120 V260 Q420 290 450 290 H750 Q780 290 780 260 V120 Z"/>`;
+  s += R('ptap', 40, 120, 60, 35, 'var(--pp)', 'P+');
+  s += R('nsrc', 140, 120, 70, 35, 'var(--np)', 'N+');
+  s += R('ndrn', 280, 120, 70, 35, 'var(--np)', 'N+');
+  s += R('pdrn', 450, 120, 70, 35, 'var(--pp)', 'P+');
+  s += R('psrc', 590, 120, 70, 35, 'var(--pp)', 'P+');
+  s += R('ntap', 690, 120, 60, 35, 'var(--np)', 'N+');
+  s += '</g>';
+  [[215, 'NMOS'], [525, 'PMOS']].forEach(([x, t]) => {
+    s += `<rect x="${x}" y="114" width="60" height="6" fill="#fff" stroke="var(--ink)"/>`;
+    s += `<rect x="${x}" y="98" width="60" height="16" fill="#9aa3ab" stroke="var(--ink)" stroke-width="1.5"/>`;
+    s += `<text class="big" x="${x + 30}" y="185" text-anchor="middle" style="font-size:13px">${t}</text>`;
+  });
+  s += `<path class="metal" d="M70 120 V88 H175 V120"/><text class="term" x="122" y="80" text-anchor="middle">GND</text>`;
+  s += `<path class="metal" d="M245 98 V58 H555 V98"/><text class="term" x="400" y="50" text-anchor="middle">Vin</text>`;
+  s += `<path class="metal" d="M315 120 V88 H485 V120"/><text class="term" x="400" y="80" text-anchor="middle">Vout</text>`;
+  s += `<path class="metal" d="M625 120 V88 H720 V120"/><text class="term" x="672" y="80" text-anchor="middle">VDD</text>`;
+  s += `<text class="big" x="30" y="388">P 型基板 P-sub</text>`;
+  s += `<text class="big" x="436" y="282" style="font-size:13px">N-well</text>`;
+  s += W('x_trig', 'M318 158 C318 200 282 228 262 258');
+  s += W('x_q1e', 'M608 155 V198');
+  s += W('x_q1c', 'M608 266 V345 H260 V262');
+  s += W('x_rsubw', 'M260 262 H183 a8 8 0 0 0 -16 0 H70');
+  s += W('x_rsub', zigV(70, 262, 155));
+  s += W('x_q2b', 'M260 262 H300');
+  s += W('x_q2e', 'M342 296 V310 H175 V155');
+  s += W('x_rwell', zigV(720, 155, 232));
+  s += W('x_rwellw', 'M720 232 H680');
+  s += W('x_q1b', 'M650 232 H680');
+  s += W('x_q2c', 'M680 232 V190 H616 a8 8 0 0 0 -16 0 H342 V228');
+  s += `<circle id="x_nB" class="node para" cx="260" cy="262" r="4.5"/><circle id="x_nA" class="node para" cx="680" cy="232" r="4.5"/>`;
+  s += `<g id="q1" class="para">${bjt('x_Q1', 620, 232, 'pnp', -1)}<text class="plabel" x="560" y="205">Q1 PNP</text></g>`;
+  s += `<g id="q2" class="para">${bjt('x_Q2', 330, 262, 'npn', 1)}<text class="plabel" x="364" y="270">Q2 NPN</text></g>`;
+  s += `<g id="rsubL" class="para"><text class="plabel" x="82" y="215">R<tspan dy="3" font-size="10">sub</tspan></text></g>`;
+  s += `<g id="rwellL" class="para"><text class="plabel" x="732" y="200">R<tspan dy="3" font-size="10">well</tspan></text></g>`;
+  s += `<g id="trigL" class="para"><text class="plabel" x="326" y="212" style="fill:var(--cur)">I_trig</text></g>`;
+  s += `<g id="shortL" class="para"><text class="callout" x="400" y="380" text-anchor="middle">VDD → GND 大電流！</text></g>`;
+  svg.innerHTML = s;
+}
+
+function buildSCR(svg, p) {
+  let s = '';
+  s += `<path class="metal" d="M50 30 H290"/><text class="term" x="170" y="22" text-anchor="middle">VDD</text>`;
+  s += `<path class="metal" d="M50 350 H290"/><text class="term" x="170" y="373" text-anchor="middle">GND</text>`;
+  s += W(p + 'rwell', zigV(80, 30, 120) + ' H128', '');
+  s += W(p + 'q1b', 'M190 120 H128', '');
+  s += W(p + 'q2c', 'M128 120 V226', '');
+  s += W(p + 'q1e', 'M232 30 V86', '');
+  s += W(p + 'q1c', 'M232 154 V260', '');
+  s += W(p + 'rsub', 'M232 260 H290 ' + zigV(290, 260, 350).replace(/^M\S+ \S+/, ''), '');
+  s += W(p + 'q2b', 'M232 260 H170', '');
+  s += W(p + 'q2e', 'M128 294 V350', '');
+  s += W(p + 'trig', 'M330 205 C300 215 260 240 236 258', 'para');
+  s += `<circle class="node" cx="128" cy="120" r="4.5"/><circle class="node" cx="232" cy="260" r="4.5"/>`;
+  s += bjt(p + 'Q1', 220, 120, 'pnp', 1);
+  s += bjt(p + 'Q2', 140, 260, 'npn', -1);
+  s += `<text class="plabel" x="252" y="112">Q1</text><text class="plabel" x="252" y="126" style="font-size:10px">PNP</text>`;
+  s += `<text class="plabel" x="70" y="256">Q2</text><text class="plabel" x="70" y="270" style="font-size:10px">NPN</text>`;
+  s += `<text class="plabel" x="20" y="80">R<tspan dy="3" font-size="10">well</tspan></text>`;
+  s += `<text class="plabel" x="300" y="310">R<tspan dy="3" font-size="10">sub</tspan></text>`;
+  s += `<text class="rl" x="100" y="146" style="font-size:11px">A</text><text class="rl" x="236" y="282" style="font-size:11px">B</text>`;
+  s += `<text id="${p}trigL" class="plabel para" x="290" y="198" style="fill:var(--cur)">I_trig</text>`;
+  svg.innerHTML = s;
+}
+
+/* ---------- 一步一步解說 ---------- */
+const $ = s => document.querySelector(s);
+buildXsec($('#xsec'));
+buildSCR($('#scr1'), 'e_');
+buildSCR($('#scr2'), 's_');
+
+const PARA_ALL = ['q1', 'q2', 'x_q1e', 'x_q1c', 'x_q2e', 'x_q2c', 'x_q2b', 'x_q1b', 'x_rsub', 'x_rsubw', 'x_rwell', 'x_rwellw', 'x_nA', 'x_nB', 'rsubL', 'rwellL'];
+const TRIG_X = ['x_trig', 'x_rsubw', 'x_rsub', 'x_q2b', 'x_q2e'];
+const TRIG_E = ['e_trig', 'e_rsub', 'e_q2b', 'e_q2e'];
+const LOOP_X = ['x_q2c', 'x_rwellw', 'x_rwell', 'x_q1b', 'x_q1e', 'x_q1c', 'x_rsubw', 'x_rsub', 'x_q2b', 'x_q2e'];
+const LOOP_E = ['e_rwell', 'e_q1b', 'e_q2c', 'e_q1e', 'e_q1c', 'e_rsub', 'e_q2b', 'e_q2e'];
+
+const STEPS = [
+  { t: '先看 CMOS 反相器長什麼樣', k: 'STEP 1 · 結構', show: [], hl: [],
+    h: `<p>一顆 CMOS 反相器由兩顆電晶體組成：</p>
+    <ul><li><b class="n">NMOS</b>：直接做在 <b>P 型基板</b>上，源極、汲極是 N+。</li>
+    <li><b class="p">PMOS</b>：要先挖一塊 <b>N-well（N 型井）</b>，源極、汲極是 P+。</li></ul>
+    <p>為了固定電位，基板用 P+ 接觸點接 <b>GND</b>，N-well 用 N+ 接觸點接 <b>VDD</b>。</p>
+    <p>到這裡看起來一切正常，但請從左到右注意：這塊矽裡同時有 <b>P、N、P、N</b> 四種區域。</p>` },
+  { t: '藏在裡面的第一顆：直立式 PNP', k: 'STEP 2 · 寄生 BJT Q1', show: ['q1', 'x_q1e', 'x_q1c'], hl: ['psrc', 'nwell', 'psub'],
+    h: `<p>從上往下看 PMOS 的源極：</p>
+    <span class="eq">P+ 源極 → N-well → P 基板</span>
+    <p>這正好是一顆 <b>PNP 雙極電晶體 Q1</b>：</p>
+    <ul><li>射極 E = PMOS 的 P+ 源極（接 VDD）</li><li>基極 B = N-well</li><li>集極 C = P 基板</li></ul>
+    <p>沒有人刻意設計它，它是製程結構「附送」的，所以叫<b>寄生</b>電晶體。</p>` },
+  { t: '第二顆：橫向 NPN', k: 'STEP 3 · 寄生 BJT Q2', show: ['q1', 'x_q1e', 'x_q1c', 'q2', 'x_q2e', 'x_q2c', 'x_q2b'], hl: ['nsrc', 'psub', 'nwell'],
+    h: `<p>再從左往右看 NMOS 的源極：</p>
+    <span class="eq">N+ 源極 → P 基板 → N-well</span>
+    <p>這是一顆橫躺的 <b>NPN 電晶體 Q2</b>：</p>
+    <ul><li>射極 E = NMOS 的 N+ 源極（接 GND）</li><li>基極 B = P 基板</li><li>集極 C = N-well</li></ul>
+    <p>重點：<b>Q1 的集極就是 Q2 的基極</b>（都是 P 基板），<b>Q2 的集極就是 Q1 的基極</b>（都是 N-well）。兩顆互相連在一起。</p>` },
+  { t: '再加上寄生電阻', k: 'STEP 4 · R_well 與 R_sub', show: PARA_ALL, hl: ['ptap', 'ntap'],
+    h: `<p>矽本身有電阻。從 Q2 的基極走到基板接觸點 P+，中間有一段 <b>R<sub>sub</sub></b>；從 Q1 的基極走到 N+ well 接觸點，有一段 <b>R<sub>well</sub></b>。</p>
+    <p>平常這兩個電阻把 BJT 的基極拉在：</p>
+    <ul><li>Q2 基極 ≈ GND，所以 V<sub>BE</sub> ≈ 0</li><li>Q1 基極 ≈ VDD，所以 V<sub>EB</sub> ≈ 0</li></ul>
+    <p>兩顆 BJT 都是<b>關閉</b>的，所以平常什麼事都不會發生。</p>
+    <p>但只要有電流流過這些電阻，就會產生壓降 <b>V = I × R</b>。這就是麻煩的開始。</p>` },
+  { t: '合起來就是一顆閘流體 SCR', k: 'STEP 5 · 等效電路', show: PARA_ALL, hl: [], inset: true,
+    h: `<p>把剖面圖整理成電路（下方小圖），會得到一個很有名的結構：<b>PNPN 閘流體（SCR, Thyristor）</b>。</p>
+    <span class="eq">VDD → Q1 → 節點 B → Q2 → GND</span>
+    <p>仔細看迴圈：</p>
+    <ul><li>Q2 的集極電流從節點 A 抽走，會在 R<sub>well</sub> 上產生壓降，打開 Q1</li>
+    <li>Q1 的集極電流灌進節點 B，會在 R<sub>sub</sub> 上產生壓降，打開 Q2</li></ul>
+    <p>這是一個<b>正回授迴路</b>，只差一個「點火」的動作。</p>` },
+  { t: '觸發：有電流灌進基板', k: 'STEP 6 · Trigger', show: [...PARA_ALL, 'x_trig', 'trigL', 'e_trig', 'e_trigL'], hl: [], inset: true, flowX: TRIG_X, flowE: TRIG_E, on: ['x_Q2', 'e_Q2'],
+    h: `<p>某些情況會讓一股電流 <b>I<sub>trig</sub></b> 注入基板：</p>
+    <ul><li>I/O 腳的電壓<b>衝過 VDD 或低於 GND</b>（overshoot / undershoot），讓 P+/N+ 的接面順偏</li>
+    <li>ESD 靜電放電</li><li>宇宙射線、α 粒子打出大量電子電洞對</li><li>上電順序不對，訊號比電源先到</li></ul>
+    <p>這股電流流過 R<sub>sub</sub> 到 GND：</p>
+    <span class="eq">I_trig × R_sub ≥ 0.7 V  ⇒  Q2 導通</span>` },
+  { t: '正回授：越流越大', k: 'STEP 7 · Positive feedback', show: [...PARA_ALL, 'x_trig', 'trigL', 'e_trig', 'e_trigL'], hl: [], inset: true, flowX: [...LOOP_X, 'x_trig'], flowE: [...LOOP_E, 'e_trig'], on: ['x_Q1', 'x_Q2', 'e_Q1', 'e_Q2'],
+    h: `<p>Q2 一導通，事情就停不下來：</p>
+    <ul><li>① Q2 的集極從 N-well 抽電流，流過 R<sub>well</sub> → Q1 的 V<sub>EB</sub> 到 0.7 V → <b>Q1 導通</b></li>
+    <li>② Q1 的集極電流灌回 P 基板 → R<sub>sub</sub> 上壓降更大 → <b>Q2 更導通</b></li>
+    <li>③ 回到 ①，電流一圈一圈放大</li></ul>
+    <p>放大的條件大致是：</p>
+    <span class="eq">β_npn × β_pnp &gt; 1（再扣掉電阻分流）</span>` },
+  { t: '鎖住了：VDD 直接通到 GND', k: 'STEP 8 · Latched', show: [...PARA_ALL, 'shortL'], hl: [], inset: true, flowX: LOOP_X, flowE: LOOP_E, on: ['x_Q1', 'x_Q2', 'e_Q1', 'e_Q2'], hot: true,
+    h: `<p>就算觸發電流已經消失，兩顆 BJT 也會<b>互相供應基極電流</b>，一直維持導通。這就是「閂鎖」（latch 的意思就是門閂）。</p>
+    <ul><li>VDD 到 GND 之間形成低阻抗路徑，電流可能到幾十、上百 mA</li>
+    <li>電路功能失效，輸出卡死</li><li>持續發熱，可能燒斷金屬線、讓晶片永久損壞</li></ul>
+    <p>解除方法只有：<b>斷電</b>，或把電流降到<b>維持電流（holding current）</b>以下。</p>
+    <p>下面的模擬器可以自己試試看 ↓</p>` },
+];
+
+let cur = 0;
+const dots = $('#dots');
+STEPS.forEach((_, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.onclick = () => go(i); dots.appendChild(b); });
+function go(i) {
+  cur = Math.max(0, Math.min(STEPS.length - 1, i));
+  const st = STEPS[cur], x = $('#xsec');
+  document.querySelectorAll('#xsec .para, #scr1 .para').forEach(e => e.classList.toggle('vis', st.show.includes(e.id)));
+  document.querySelectorAll('#xsec .region').forEach(e => e.classList.toggle('hl', st.hl.includes(e.id)));
+  x.classList.toggle('dimmed', st.hl.length > 0);
+  x.classList.toggle('hot', !!st.hot);
+  document.querySelectorAll('#xsec .wire, #scr1 .wire').forEach(e =>
+    e.classList.toggle('on', (st.flowX || []).includes(e.id) || (st.flowE || []).includes(e.id)));
+  document.querySelectorAll('#xsec .bjt, #scr1 .bjt').forEach(e => e.classList.toggle('on', (st.on || []).includes(e.id)));
+  $('#insetWrap').classList.toggle('show', !!st.inset);
+  const c = $('#stepCard');
+  c.innerHTML = `<div class="kicker">${st.k}</div><h3>${st.t}</h3>${st.h}`;
+  c.style.animation = 'none'; c.offsetHeight; c.style.animation = '';
+  [...dots.children].forEach((b, j) => { b.classList.toggle('on', j === cur); b.classList.toggle('done', j < cur); });
+  $('#prev').disabled = cur === 0;
+  $('#next').disabled = cur === STEPS.length - 1;
+}
+$('#prev').onclick = () => go(cur - 1);
+$('#next').onclick = () => go(cur + 1);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(cur + 1);
+  if (e.key === 'ArrowLeft') go(cur - 1);
+});
+go(0);
+
+/* ---------- 模擬器（單位：mA、kΩ、V） ---------- */
+const IMAX = 40, VON = 0.7;
+const el = id => document.getElementById(id);
+const logR = v => 0.02 * Math.pow(250, v / 100); // 滑桿 0..100 → 20 Ω .. 5 kΩ
+const fmtR = r => r < 1 ? `${Math.round(r * 1000)} Ω` : `${r.toFixed(2)} kΩ`;
+let P = {};
+function readP() {
+  P = { bn: +el('bn').value, bp: +el('bp').value, rs: logR(+el('rs').value), rw: logR(+el('rw').value), it: +el('it').value };
+  el('o_bn').textContent = P.bn; el('o_bp').textContent = P.bp;
+  el('o_rs').textContent = fmtR(P.rs); el('o_rw').textContent = fmtR(P.rw);
+  el('o_it').textContent = P.it + ' mA';
+  el('r_g').textContent = (P.bn * P.bp).toFixed(1);
+  explain();
+}
+['bn', 'bp', 'rs', 'rw', 'it'].forEach(id => el(id).addEventListener('input', readP));
+
+let icp = 0, icn = 0, ibn = 0, trigLeft = 0, T = 25, hist = [], trigHist = [];
+el('fire').onclick = () => { trigLeft = 45; };
+el('reset').onclick = () => { icp = icn = ibn = 0; T = 25; trigLeft = 0; };
+document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
+  const good = b.dataset.preset === 'good';
+  const toSlider = r => Math.round(100 * Math.log(r / 0.02) / Math.log(250));
+  el('bn').value = good ? 2 : 15; el('bp').value = good ? 1 : 5;
+  el('rs').value = toSlider(good ? 0.05 : 2); el('rw').value = toSlider(good ? 0.05 : 2);
+  el('reset').click(); readP();
+});
+
+function explain() {
+  const need = VON / P.rs;
+  let t = `要讓 Q2 打開，觸發電流必須超過 0.7 V ÷ R<sub>sub</sub> ≈ <b>${need.toFixed(1)} mA</b>（目前設定 ${P.it} mA，${P.it > need ? '<b style="color:#c0261a">足夠觸發</b>' : '不夠觸發'}）。`;
+  let x = IMAX;
+  for (let k = 0; k < 200; k++) {
+    const b = Math.max(0, x - VON / P.rs), c = Math.min(IMAX, P.bn * b);
+    x = Math.min(IMAX, P.bp * Math.max(0, c - VON / P.rw));
+  }
+  t += x > 1 ? ' 一旦觸發，迴路增益足以<b style="color:#c0261a">自我維持</b>，拿掉觸發也會一直鎖住。' : ' 就算被觸發，迴路也<b style="color:#2f7a2f">撐不住</b>，觸發一消失電流就會降回 0。';
+  el('simNote').innerHTML = t;
+}
+
+function stepSim() {
+  const itrig = trigLeft > 0 ? P.it : 0;
+  if (trigLeft > 0) trigLeft--;
+  const isub = itrig + icp;
+  const tbn = Math.max(0, isub - VON / P.rs);
+  const tcn = Math.min(IMAX, P.bn * tbn);
+  const tcp = Math.min(IMAX, P.bp * Math.max(0, tcn - VON / P.rw));
+  ibn += (tbn - ibn) * 0.2; icn += (tcn - icn) * 0.2; icp += (tcp - icp) * 0.2;
+  if (icp < 1e-3) icp = 0;
+  const isup = Math.min(IMAX, icn + icp);
+  T = isup > 1 ? Math.min(180, T + isup * 0.006) : Math.max(25, T - 0.4);
+  hist.push(isup); trigHist.push(itrig > 0);
+  if (hist.length > 360) { hist.shift(); trigHist.shift(); }
+
+  el('r_vbe').textContent = Math.min(VON, isub * P.rs).toFixed(2) + ' V';
+  el('r_veb').textContent = Math.min(VON, icn * P.rw).toFixed(2) + ' V';
+  el('r_i').textContent = isup.toFixed(1) + ' mA';
+  el('r_t').textContent = Math.round(T) + ' °C' + (T > 150 ? ' 🔥' : '');
+  el('heatbar').style.width = ((T - 25) / 155 * 100) + '%';
+  const s = el('status');
+  if (itrig > 0) { s.textContent = '⚡ 觸發中'; s.className = 'status trig'; }
+  else if (isup > 2) { s.textContent = T > 150 ? '閂鎖中！晶片過熱' : '閂鎖中！VDD↔GND 短路'; s.className = 'status latch'; }
+  else { s.textContent = '正常'; s.className = 'status'; }
+
+  const on = (ids, v) => ids.forEach(id => el('s_' + id).classList.toggle('on', v));
+  on(['trig'], itrig > 0); el('s_trig').classList.toggle('vis', itrig > 0);
+  el('s_trigL').classList.toggle('vis', itrig > 0);
+  on(['rsub', 'q2b'], isub > 0.05);
+  on(['q2e', 'q2c'], icn > 0.3);
+  on(['rwell', 'q1b'], icn > 0.3);
+  on(['q1e', 'q1c'], icp > 0.3);
+  el('s_Q2').classList.toggle('on', icn > 0.3);
+  el('s_Q1').classList.toggle('on', icp > 0.3);
+  draw();
+  requestAnimationFrame(stepSim);
+}
+
+const cv = el('chart'), wrap = cv.parentElement, ctx = cv.getContext('2d');
+let cw = 0, ch = 0;
+new ResizeObserver(() => {
+  const r = wrap.getBoundingClientRect(), d = devicePixelRatio || 1;
+  cw = r.width; ch = r.height; cv.width = cw * d; cv.height = ch * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+}).observe(wrap);
+function draw() {
+  if (!cw) return;
+  const L = 40, B = 22, w = cw - L - 8, h = ch - B - 8;
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.font = '11px Consolas, monospace'; ctx.fillStyle = '#6b6f76'; ctx.strokeStyle = '#e4dccb'; ctx.lineWidth = 1;
+  for (let v = 0; v <= IMAX; v += 10) {
+    const y = 8 + h - v / IMAX * h;
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + w, y); ctx.stroke();
+    ctx.fillText(v + '', 8, y + 4);
+  }
+  ctx.fillText('電源電流 (mA) · 時間 →', L, ch - 6);
+  const dx = w / 360;
+  ctx.fillStyle = 'rgba(245,197,66,.35)';
+  trigHist.forEach((t, i) => { if (t) ctx.fillRect(L + i * dx, 8, dx + .5, h); });
+  ctx.beginPath(); ctx.strokeStyle = '#e8590c'; ctx.lineWidth = 2.5;
+  hist.forEach((v, i) => { const x = L + i * dx, y = 8 + h - v / IMAX * h; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.stroke();
+}
+readP();
+requestAnimationFrame(stepSim);
+
+/* ---------- 小測驗 ---------- */
+const QUIZ = [
+  { q: '閂鎖效應裡的寄生結構，本質上是什麼？', a: ['兩顆串聯的 MOSFET', 'PNPN 閘流體（SCR），由一顆 PNP 和一顆 NPN 組成', '一顆蕭特基二極體'], r: 1,
+    w: 'P+ 源極 / N-well / P 基板 / N+ 源極 形成 PNPN 四層，就是兩顆互相回授的 BJT。' },
+  { q: '多放 substrate tap（基板接觸點）主要是為了？', a: ['提高 MOSFET 的速度', '降低閘極電容', '降低 R_sub，讓觸發電流很難把 Q2 的 V_BE 推到 0.7 V'], r: 2,
+    w: '0.7 V ÷ R_sub 就是觸發門檻，R_sub 越小，需要的觸發電流越大。可以在模擬器把 R_sub 調小試試。' },
+  { q: '已經發生閂鎖了，怎樣才能解除？', a: ['把觸發源拿掉就好', '提高 VDD', '斷電，或把電流降到維持電流以下'], r: 2,
+    w: '正回授讓它自我維持，拿掉觸發源沒有用，模擬器裡觸發結束後電流仍然不會下降。' },
+];
+const qb = el('quizBox');
+QUIZ.forEach((item, i) => {
+  const d = document.createElement('div'); d.className = 'q';
+  d.innerHTML = `<h4>Q${i + 1}. ${item.q}</h4>` + item.a.map((t, j) => `<button data-j="${j}">${'ABC'[j]}. ${t}</button>`).join('') + `<div class="why">💡 ${item.w}</div>`;
+  d.querySelectorAll('button').forEach(b => b.onclick = () => {
+    d.querySelectorAll('button').forEach(x => x.classList.remove('right', 'wrong'));
+    b.classList.add(+b.dataset.j === item.r ? 'right' : 'wrong');
+    d.querySelector(`[data-j="${item.r}"]`).classList.add('right');
+    d.classList.add('answered');
+  });
+  qb.appendChild(d);
+});
+
+/* ---------- 取得整個網頁的原始碼 ---------- */
+function pageSource() {
+  const doc = document.documentElement.cloneNode(true);
+  // 清掉由程式動態加進去的內容，重新打開時會自動再產生
+  ['#dots', '#quizBox', '#xsec', '#scr1', '#scr2', '#stepCard', '#simNote'].forEach(s => { const n = doc.querySelector(s); if (n) n.innerHTML = ''; });
+  const ta = doc.querySelector('#srcText'); if (ta) ta.textContent = '';
+  const m = doc.querySelector('#srcModal'); if (m) m.classList.remove('show');
+  return '<!DOCTYPE html>\n' + doc.outerHTML;
+}
+el('dlBtn').onclick = () => {
+  const src = pageSource();
+  el('srcText').value = src;
+  el('srcModal').classList.add('show');
+  try { // 有些環境允許下載，順便試一次
+    const a = document.createElement('a');
+    a.href = 'data:text/html;charset=utf-8,' + encodeURIComponent(src);
+    a.download = 'mosfet_latchup.html';
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) {}
+};
+el('srcClose').onclick = () => el('srcModal').classList.remove('show');
+el('srcCopy').onclick = async () => {
+  const ta = el('srcText'), btn = el('srcCopy');
+  ta.focus(); ta.select();
+  let ok = false;
+  try { await navigator.clipboard.writeText(ta.value); ok = true; } catch (e) {}
+  if (!ok) { try { ok = document.execCommand('copy'); } catch (e) {} }
+  btn.textContent = ok ? '✓ 已複製！' : '已全選，請按 Ctrl+C';
+  setTimeout(() => btn.textContent = '📋 複製全部程式碼', 2500);
+};
+</script>
+
+
+<div id="dia-made-with-badge-container" style="position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 2147483647; display: flex; flex-direction: row; align-items: center; justify-content: flex-end; pointer-events: none;"><div id="dia-made-with-badge" style="width: fit-content; display: flex; align-items: center; background: rgba(255, 255, 255, 0.93); backdrop-filter: blur(12px); border-radius: 8px; opacity: 1; box-shadow: rgba(0, 0, 0, 0.15) 0px 2px 8px; transform: translateY(0px); transition: opacity 0.3s, transform 0.3s;"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPIAAAA2CAYAAAD9EcQGAAAHqUlEQVR4Ae2c+5XiNhTGv+Tk/7AVrNIBqWDVwZIKxlvB0AHeCoatALaCmVQAqYDZCnAqgA423GMpvhaSscG8Zr7fOTq2pXv1vnrZABBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIYQQQgghhBBCyC3yC67DYOeMu3ped24LQshNY3fuaefWO/cz4SRstnMjEEJuCrtzC6SNt8moMxBCroosm5/R3YBjBm3wvjEoVzMzvC8M3me5bwaD5iV0V7fB+1xuG5SdWA9q98YEpTGaDjoiq8v9E7eJTFbHlO8uMOjXiLV7QD88oTKMtXtuy0zpSRxjnA+Lel3emyFnOC7vBvt96FQGqNotdBvn5H6Bsj+0mThmKn8LvCEMzmfEfmYe4nSkkVZB3IMWeibQecb5R2KDKq/3ZshT1NuuCwb1NuqDDPsDY+785Sr5XaD9OY2WfVOGPMP5jFhXbhuja4Nu1LyFvC7fCy7HHPdpyAZlB08ZhIRPGvT9QNBnuYeo2nCWkDGo6twb6SAR18q5PiaYmyDD+Y24i9G1QY/4ixby2vBnuBxz3KchN2FQ1WeKHMfN5odo24YZ7mTG/Q39McHleEQ5Wp/6AYkeZa1zy4Rshvoy2uBw3ENUI7XM4EUHHbl/dfn5He2wEd02dTRAfMYpErJhnCZ43ioZkc9Ufrz8QulZlVaBeJr63rprgXR79cEcZX0+ujRz7E8ivnxN7WtRtcsS583zSVhcbjbuc1YO45w2yC4C2VWDrDT8JhL/pKXOGvt7+KYZeajyt0J9Tz3GYVKvCUeB3MrlURvWKKK3QnWi68s0c/L+0CnVrnqWzJX/MIhP14lBN2JppRgo+U3gr/OTR3R1u6TKeFNIxn5e2K1xGr6BdMcPO6nHqDS1scWYoGpY0ZPG1IZiG3TCTin3CzSX2aI6cdX7tLHSO2TMBvU9YcyIDdKD6AiVcU6dbI50582wv03JndNliMVhndN12jQAx+hqULoNrPMLB7880HlAvT7EjRvkbwLdKJd0AxyPP/TIUV9RxDr9zIUZVB0+tm/LVDyaQUP8+vDFROIcID14GFR1byO6i4a8okF+HQnTnTAW/hzxz5E2mgzxukrp55HwY0/zuxryHPvtZ1A35lzJG6QHbl/HC/TIrzgd/wOIa2BxPH4QKFDuWV7d8+dAzqCccf52sttAX/PgruEecotq/xTqTdx1ifgea+vSjpGhqvtlQtenaXAYn46JyD+qewmzQfgQ+/nMcfhcoC3ziN8/uAyFutf95ktCPkOaf93VoEf6MOQhrofB8egGEXwntKh3Uutkp4F8LH1v7F+RTi9kFIm3LXrQ8ctr7fTy2OAwc3WfqXvr9P9CNTiMIuEv2GeLfijOGPchTMI/lb7Uw6u7LoOwtgeXnejz1PoanLK0Nu7qG0MM9dHFKZ106fxlxizU87Yh/Sn292v+UCS19z6FocrTF6Q7lvi/4jAit0RpmLK6yJ3/g/N/QXXo5MNFR+qrQPOq4J75qO7b1KPI/Bn4+dN232YFeqSPGfle8Ya1Vdelu39AVfEG9Rm2UPcGaSzKfdAG6S3AKQORRvLuR/+Ya9P5PN/c1aDKt1y/u3s/UPnXLsJndH+l0lfZL4FedXapS8Gi+vnu2b7J7sOQrzninpK2cddC+flO7GfRR9QNPEwz1hn9ayQ5CJE93Afsj86xuAy6UyjdvgxjiSpfMqA9or5s1vUhBjx04d/RjXsx5AxVXpdoP5P6V08Lpy/bkj9Q1dPNlV+fyF7ajXA8Ymix09zwPeUsCDdIn6ROVNgwCEvp6PQGDXmNnc7O0XzafixTNNeBDcLXDXGtEnHk6HZq3RTelH6MVLlCDOpvZExDXHmgl2rvVFueRF8zcoHr0HWZoxFDi83o34Lnr0jzMXj2xlSgnrcMaXR6k0i4QTVghafP80DXRPRFt+snji/BczjbStl03S2Rxg9OH1rICMOEfwwTXNug47QNcn5GNe5ZziCKhrg0ubrXdWlw499khyP4JdwKxyGV/4T6TGaCcB+2CHRtoCsGkin9TSTeceC/Rv3H8gPsfxzhl6sW8Xf0uux5EPfM5SlD9c5yiu4c+vBFt7mNhPtDQ11XWi5TYc8qvz49i3rZx9g3wqZwJPKk28/Xt8Q1dC5D/f3wGuny6bj0Dyfmyv/J+Vvsf603RfoHGVfB4vKGnOE4Yp9OhjPQIpFGKi9efxwJW6Ps0PPAP1fxGsQNduPktO4ikq+8IW/HGDFQGWpK36LZ0FOffeYuPBzAfHlHiH/26cuOFuEp2vatjYuraXBYJXQt4vbg2zJHelA+mj7/RVMKbnE55OCgQHdkdAwb5xX7B0/SWcJObBBfxml90bMo3xf+QGmEPizbuU8ol6rLSDwp3aELe0F6O2FQzSyxtLtiUHZkqYMiITNG/ccQob6J+Ou68rO21EmYX3tA91B4DIvDFGjXrwziPxZ5VeEZyu1Xqh+c2kb/06chWzSPiAXKBv+BqrJ8AYy7Sif8hGppmUL2rTkIIWchXE7JsiHHca9WxJhlxF9jf6l6M3sKQt4iYmAyK8/Q7zLbolyCXOKvdQghhBBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIYQQQgghhBDSC/8Bax5dkhIsnrEAAAAASUVORK5CYII=" style="width:121px;height:27px;" alt="Made with Dia"></div></div></body></html>
