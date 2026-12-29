@@ -74,6 +74,20 @@ header .stampmark{border:2px dashed var(--stamp);color:var(--stamp);padding:2px 
 .center>*:not(.laneline){position:relative;z-index:1}
 .laneline{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 .laneline line{stroke:var(--mustard);stroke-width:1.2;stroke-dasharray:3 2.5;vector-effect:non-scaling-stroke;stroke-width:4}
+table.simple{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+table.simple th{font-size:15px;padding:8px 4px;text-align:right;border-bottom:2px solid var(--ink)}
+table.simple td{padding:10px 4px;border-bottom:1px dotted var(--line);text-align:right;font-variant-numeric:tabular-nums}
+table.simple td:first-child{text-align:left;color:var(--muted);font-size:14px}
+table.simple td.win{font-weight:900}
+.asec{border:1.5px solid var(--line);border-radius:12px;background:#fff;margin-top:8px;overflow:hidden}
+.asec[open]{border-color:var(--ink)}
+.asec summary{display:flex;align-items:center;gap:8px;padding:14px 12px;cursor:pointer;list-style:none;font-size:15px}
+.asec summary::-webkit-details-marker{display:none}
+.asec summary::before{content:'▸';color:var(--muted);width:10px;flex:none}
+.asec[open] summary::before{content:'▾'}
+.asec .at{font-weight:800;flex:none}
+.asec .ah{margin-left:auto;text-align:right;font-size:14px;min-width:0}
+.asec .ab{padding:0 12px 12px;border-top:1px dotted var(--line)}
 .cell.mgd{background:repeating-linear-gradient(135deg,#efe7d6 0 5px,#e6dcc7 5px 10px)}
 .cell.mgd .nm{opacity:.55}
 .cell .mgs{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-14deg);border:1.5px solid var(--stamp);color:var(--stamp);
@@ -274,7 +288,7 @@ function switchVer(k){
   ui.open=new Set();migrate();closeSheet();save();render();
 }
 const rrow=i=>{const B=S.board[i];return B&&B.type==='prop'&&Array.isArray(B.rent)?{r:B.rent,b:B.build,m:B.mort}:null};
-function stationCount(g,o){return S.board.reduce((a,x,i)=>a+(x.type==='special'&&ownerOf(g,i)===o?1:0),0)}
+function stationCount(g,o){return S.board.reduce((a,x,i)=>a+(x.type==='special'&&ownerOf(g,i)===o&&!isM(g,i)?1:0),0)}
 function rentFor(g,i){const B=S.board[i],o=ownerOf(g,i);if(o<0||isM(g,i))return null;
   if(B.type==='special'){const c=Math.min(4,stationCount(g,o));return c?(S.stationRent||STATION_RENT.slice(1))[c-1]:null}
   const R=rrow(i);return R?R.r[Math.min(4,hz(g)[i]||0)]:null}
@@ -388,7 +402,7 @@ function renderBoard(){
 }
 
 /* ---------- side ---------- */
-function evText(e){
+function evText(e){  if(e.nl&&e.hadj)return `${esc(P(e.p).name)} ${e.hd>0?'手動加了':'賣掉'} ${Math.abs(e.hd)} 棟房子 · <b>${esc((S.board[e.sq]||{name:'?'}).name)}</b> <span class="tag" style="background:#2e8b3e">${e.hd>0?'🏠 加房子':'🏠 賣房子'}</span>`;
   if(e.nl&&e.sold)return `${esc(P(e.p).name)} 把 <b>${esc((S.board[e.sq]||{name:'?'}).name)}</b> 賣回銀行 <span class="tag" style="background:#9a8f7a">賣地</span>`;
   if(e.nl&&e.mortSet!=null)return `${esc(P(e.p).name)} ${e.mortSet?'抵押':'贖回'}了 <b>${esc((S.board[e.sq]||{name:'?'}).name)}</b> <span class="tag" style="background:var(--stamp)">${e.mortSet?'抵押':'贖回'}</span>`;
   if(e.nl)return `${esc(P(e.p).name)} 用欠著的房子蓋在 <b>${esc((S.board[e.sq]||{name:'?'}).name)}</b> <span class="tag" style="background:#2e8b3e">🏠 補蓋</span>`;
@@ -404,7 +418,7 @@ function evText(e){
   return `${esc(P(e.p).name)}${e.dice?` 擲 ${e.dice}`:''} → <b>${esc(B.name)}</b> ${tag}<span class="muted">${extra}</span>`;
 }
 function evRows(list,start){
-  return list.map((e,k)=>`<div class="ev"><span class="n">#${start-k}</span><span class="d" style="background:${pc(e.p)}"></span><span class="tx">${evText(e)}</span></div>`).join('');
+  return list.map((e,k)=>`<div class="ev" data-act="evedit:${start-k-1}" style="cursor:pointer"><span class="n">#${start-k}</span><span class="d" style="background:${pc(e.p)}"></span><span class="tx">${evText(e)}</span><span class="muted" style="flex:none">›</span></div>`).join('');
 }
 const SPIN={m1000:'−$1000',p2000:'+$2000',hp:'免費蓋一棟',hm:'拆一棟房子'};
 function recPanel(){
@@ -421,7 +435,33 @@ function recPanel(){
     ${ev.length?evRows(ev.slice(-5).reverse(),ev.length):'<div class="muted" style="margin-top:6px">這局還沒有記錄。</div>'}</div>`;
   return h;
 }
+function brokeList(g,p,owe){
+  const H=hz(g),nm=esc(P(p).name);
+  const L=liqOrder(g,p);
+  let can=0,hs=0,k=0;
+  const rows=L.map(({B,i,hn,m,half,mv,loss})=>{let what,cls='';
+    if(m){what='已經抵押了';cls='muted'}
+    else if(hn>0){const n=hn>=4?4:hn,tot=half*n;hs+=tot;what=`${hn>=4?'有旅館':`有 ${hn} 棟房子`}，要先賣房子：每棟賣 $${half.toLocaleString()}（建價一半），全賣拿 $${tot.toLocaleString()} · 會少收 $${loss.toLocaleString()}`}
+    else{what=`抵押拿 $${mv.toLocaleString()} · 會少收 $${loss.toLocaleString()}`;can+=mv}
+    return `<button class="sb" data-act="bmanage:${i}" style="text-align:left;${m?'opacity:.55':''}"><b>${m?'':`${++k}. `}${B.type!=='prop'?icon(B.type)+' ':''}${esc(B.name)}</b><div style="font-size:13px;font-weight:600;margin-top:2px" class="${cls}">${what}</div></button>`}).join('');
+  return `<div style="margin:12px 0 6px;padding:10px 12px;border:2px solid var(--stamp);border-radius:12px;background:#fff3ee;line-height:1.5"><b>😣 ${nm} 籌錢中</b>${owe!=null?` · 要付 $${owe.toLocaleString()}`:''}<br>
+    <span style="font-size:13px">沒房子的地全部抵押，最多可以拿 <b>$${can.toLocaleString()}</b>${hs?`；房子全部賣掉（建價一半）可以拿 <b>$${hs.toLocaleString()}</b>`:''}。<b>照 1、2、3 的順序處理最划算</b>（少收的過路費最少）。點一塊地就能賣房子或抵押，做完會回到這裡。</span></div>`
+    +(L.length?rows:`<div class="muted" style="margin:8px 0">${nm} 現在沒有任何地產可以抵押。</div>`)
+    +`<button class="ghost" data-act="broke:0" style="margin-top:6px">收起來</button>`;
+}
+function evEditHTML(){
+  const g=game(),idx=ui.evEdit,e=g.events[idx];if(!e)return '';
+  const last=idx===g.events.length-1,payOpp=!e.nl&&BUY.includes(e.stype)&&e.owner===1-e.p&&!e.mort;
+  return `<div class="bk"><div class="sh"><span class="turnchip" style="background:${pc(e.p)}">第 ${idx+1} 步</span>
+    <div class="sh-st" style="margin-top:12px;font-size:16px;color:var(--ink)">${evText(e)}</div>
+    ${payOpp?`<h3>過路費金額</h3><div class="rentrow" style="margin-top:0"><span style="font-weight:800;font-size:20px">$</span><input id="evrent" type="number" inputmode="numeric" value="${esc(ui.evRent||'')}" placeholder="金額"></div>
+      <button class="sb pri" data-act="evsave">存檔</button><div class="muted" style="margin-top:6px">只會改統計裡的過路費金額，不會影響棋盤。</div>`
+      :`<div class="muted">這一步沒有可以直接改的金額。</div>`}
+    ${last?`<button class="sb" data-act="evundo" style="margin-top:12px">↶ 復原這一步</button>`:`<div class="muted" style="margin-top:12px">要改格子、地主或房子的話，只能從最新一步開始一步步復原。</div>`}
+    <div class="sh-foot"><span></span><button class="ghost" data-act="evclose">關閉</button></div></div></div>`;
+}
 function sheetHTML(){
+  if(ui.evEdit!=null)return evEditHTML();
   if(ui.summary)return summaryHTML();
   if(ui.manage!=null){
     const g=game(),i=ui.manage,B=S.board[i],ow=ownerOf(g,i),H=hz(g),hn=H[i]||0,m=isM(g,i);
@@ -432,17 +472,13 @@ function sheetHTML(){
         <button class="pbtn ${ow<0?'on':''}" style="--pc:#9a8f7a;padding:10px" data-act="setown:-1">沒人</button>
         ${[0,1].map(k=>`<button class="pbtn ${ow===k?'on':''}" style="--pc:${pc(k)};padding:10px" data-act="setown:${k}">${esc(P(k).name)}</button>`).join('')}</div>`;
     if(ow>=0){
-      if(B.type==='prop'&&!m)h+=`<h3>房子</h3><div class="houserow" style="margin-top:0"><span class="muted" style="flex:1">賣房子回銀行時用 −</span><button data-act="hadj:-1">−</button><b style="width:52px;text-align:center">${hn>=4?'旅館':hn+' 棟'}</b><button data-act="hadj:1">＋</button></div>`;
+      if(B.type==='prop'&&!m)h+=`<h3>房子</h3><div class="houserow" style="margin-top:0"><span class="muted" style="flex:1">賣房子回銀行時用 −（每棟拿回建價一半 $${Math.floor((S.board[i].build||0)/2).toLocaleString()}）</span><button data-act="hadj:-1">−</button><b style="width:52px;text-align:center">${hn>=4?'旅館':hn+' 棟'}</b><button data-act="hadj:1">＋</button></div>`;
       h+=`<h3>抵押</h3>`;
       if(m)h+=sb('redeem',`用原價 $${B.price||'?'} 贖回`,'pri');
       else if(hn>0)h+=`<div class="muted">上面有房子，要先把房子賣回銀行（按 −）才能抵押。</div>`;
       else h+=sb('mortgage',`抵押給銀行${mortVal(i)?`（拿 $${mortVal(i)}）`:''}`,'red')+`<div class="muted" style="margin-top:6px">抵押中：不能收過路費、別人不能買、不能蓋房子，原地主隨時可以用原價贖回。</div>`;
-      h+=`<h3>賣回銀行</h3>`;
-      if(m)h+=`<div class="muted">抵押中的地要先贖回才能賣。</div>`;
-      else if(hn>0)h+=`<div class="muted">上面有房子，要先把房子賣掉（按 −）才能賣地。</div>`;
-      else h+=sb('sell',`用原價 $${B.price||'?'} 賣回銀行`)+`<div class="muted" style="margin-top:6px">賣掉後這塊地變回沒人的，會記在最近幾步，可以復原。</div>`;
     }
-    return h+`<div class="sh-foot"><span></span><button class="ghost" data-act="cancel">關閉</button></div></div></div>`;
+    return h+(ui.broke&&ui.sheet?`<div class="sh-foot"><span></span><button class="ghost" data-act="bback">← 回去付過路費</button></div></div></div>`:`<div class="sh-foot"><span></span><button class="ghost" data-act="cancel">關閉</button></div></div></div>`);
   }
   if(ui.pendUse!=null){
     const g=game(),T=ui.pendUse,H=hz(g),tn=esc(P(T).name);
@@ -481,7 +517,8 @@ function sheetHTML(){
       st=`<b style="color:${pc(o)}">😱 ${on}的${B.type==='prop'?'地 · '+hs(hn):SN()}</b>`;
       body=(ar!=null?`<div class="autorent"><span>照地產卡：${rentDesc(g,sq)}</span><b>$${ar.toLocaleString()}</b></div>`:'')
       +`<div class="muted" style="margin:8px 0 4px">${ar!=null?'金額不對（例如卡片有加減）可以直接改：':'付了多少？只用來統計，不用填也可以。'}</div><div class="rentrow" style="margin-top:4px"><span style="font-weight:800;font-size:20px">$</span><input id="rent" type="number" inputmode="numeric" placeholder="過路費金額（選填）" value="${esc(ui.rent)}"></div>`
-      +btn('commit:rent',`付過路費給 ${on}`,'red');
+      +btn('commit:rent',`付過路費給 ${on}`,'red')
+      +(ui.broke?brokeList(g,p,ar):btn('broke:1','😣 付不出來 → 看我可以賣房子或抵押的地'));
     }
   }else switch(B.type){
     case 'chance':case 'fate':st=`抽一張${TYPES[B.type]}卡，卡片跟房子有關嗎？`;
@@ -538,7 +575,238 @@ function oldPanelUnused(){
     ${ev.length?evRows(ev.slice(-4).reverse(),ev.length):'<div class="muted" style="margin-top:6px">這局還沒有記錄。</div>'}</div>`;
   return h;
 }
+function assets(g,p){
+  const o={prop:0,sp:0,house:0,hotel:0,mort:0,inv:0,mcash:0};
+  S.board.forEach((B,i)=>{if(ownerOf(g,i)!==p||!BUY.includes(B.type))return;const h=B.type==='prop'?(hz(g)[i]||0):0;
+    if(B.type==='prop')o.prop++;else o.sp++;
+    if(h>=4)o.hotel++;else o.house+=h;
+    if(isM(g,i))o.mort++;else o.mcash+=B.mort||0;
+    o.inv+=(B.price||0)+h*(B.build||0)});
+  return o;
+}
+function rentPower(g,p){
+  const o=1-p,pos=g.pos[o],m={};let E=0;
+  for(const [d,pr] of dist(pos)){const t=dest(pos,d);if(ownerOf(g,t)===p&&!isM(g,t)){const r=rentFor(g,t)||0;E+=pr*r;(m[t]=m[t]||{pr:0,r}).pr+=pr}}
+  const top=Object.entries(m).map(([i,v])=>({i:+i,pr:v.pr,r:v.r,ev:v.pr*v.r})).sort((a,b)=>b.ev-a.ev).slice(0,3);
+  return {E,top};
+}
+function income(g){
+  const m={};g.events.forEach(e=>{if(e.nl||e.owner==null||e.owner<0||!BUY.includes(e.stype))return;if(e.owner!==1-e.p)return;
+    const k=e.sq,x=(m[k]=m[k]||{earn:0,hits:0,free:0});x.hits++;if(e.mort||!e.rent)x.free++;else x.earn+=e.rent});
+  return m;
+}
+const snap=(g,e)=>{e.val=[0,1].map(p=>assets(g,p).inv)};
+let chart2=null;
+function assetPanel(){
+  const g=game(),A=[0,1].map(p=>assets(g,p)),Lq=[0,1].map(p=>liq(g,p)),RP=[0,1].map(p=>rentPower(g,p)),inc=income(g),H=hz(g);
+  const nm=p=>esc(P(p).name),$=x=>'$'+Math.round(x).toLocaleString();
+  const op=k=>ui.aopen&&ui.aopen.has(k)?'open':'';
+  const sec=(k,icon,title,head,body)=>`<details class="asec" data-asec="${k}" ${op(k)}><summary><span class="at">${icon} ${title}</span><span class="ah">${head}</span></summary><div class="ab">${body}</div></details>`;
+  const two=(f)=>[0,1].map(p=>`<b style="color:${pc(p)}">${f(p)}</b>`).join(' · ');
+
+  /* 一眼看懂 */
+  const rows=[['投入總額（地價＋房子）',p=>$(A[p].inv),p=>A[p].inv],['全部變現可拿',p=>$(Lq[p].total),p=>Lq[p].total],
+    ['地產 / '+SN(),p=>`${A[p].prop} 塊 / ${A[p].sp} 個`,p=>A[p].prop+A[p].sp],['房子 / 旅館',p=>`${A[p].house} 棟 / ${A[p].hotel} 間`,p=>A[p].house+A[p].hotel*5],
+    ['對方下一步平均付你',p=>$(RP[p].E),p=>RP[p].E]];
+  let h=`<table class="simple" style="margin-top:0"><tr><th></th>${[0,1].map(p=>`<th style="color:${pc(p)}">${nm(p)}</th>`).join('')}</tr>`+
+    rows.map(([l,f,v])=>{const a=v(0),b=v(1),w=a===b?-1:a>b?0:1;return `<tr><td>${l}</td>${[0,1].map(p=>`<td class="${w===p?'win':''}" style="${w===p?`color:${pc(p)}`:''}">${f(p)}${w===p?' 👑':''}</td>`).join('')}</tr>`}).join('')+`</table>`;
+  const tot=A[0].inv+A[1].inv;
+  if(tot)h+=`<div class="stack" style="height:14px;margin-top:10px">${[0,1].map(p=>A[p].inv?`<span style="width:${A[p].inv/tot*100}%;background:${pc(p)}"></span>`:'').join('')}</div>
+    <div class="legend"><span>房產佔比：${nm(0)} ${Math.round(A[0].inv/tot*100)}%</span><span>${nm(1)} ${Math.round(A[1].inv/tot*100)}%</span></div>`;
+  h+=`<div class="muted" style="margin:10px 0 4px">👇 點下面的標題可以展開看細節</div>`;
+
+  /* 變現 */
+  h+=sec('liq','💰','全部變現可拿',two(p=>$(Lq[p].total)),
+    [0,1].map(p=>{const L=Lq[p],items=liqOrder(g,p);let k=0;
+      return `<div style="font-weight:800;color:${pc(p)};margin-top:8px">${nm(p)}：${$(L.total)}<span class="muted" style="font-weight:600">（賣房子 ${$(L.house)} ＋ 抵押地 ${$(L.mort)}）</span></div>`+
+        (items.length?items.map(x=>{const {B,hn,m}=x;
+          return `<div class="hot" style="${m?'opacity:.5':''}"><span>${m?'　':`<b>${++k}.</b> `}${esc(B.name)} <span class="muted">${m?'已抵押':`${hn?`先賣${hn>=4?'旅館':hn+' 棟'} ${$(x.hv)} ＋ `:''}抵押 ${$(x.mv)} · 會少收 ${$(x.loss)}`}</span></span><b>${$(x.get)}</b></div>`}).join(''):'<div class="muted">還沒有地</div>')}).join('')+
+    `<div class="muted" style="margin-top:8px">排序＝最划算的排前面：先抵押沒房子、過路費低的地（少收的錢最少），有房子的地排後面。「會少收」是這塊地現在的過路費，抵押後就收不到了。<br>房子用建價一半賣回銀行（旅館算 4 棟）。再加上手上現金，就是最多能付多少。</div>`);
+
+  /* 收租 */
+  h+=sec('rent','🎯','收租實力',two(p=>$(RP[p].E)),
+    [0,1].map(p=>{const R=RP[p],o=1-p;
+      return `<div class="luck"><b style="color:${pc(o)}">${nm(o)}</b> 從「${esc((S.board[g.pos[o]]||{}).name||'?')}」出發，下一步平均要付 <b style="color:${pc(p)}">${nm(p)}</b> <b>${$(R.E)}</b>`+
+      (R.top.length?`<div style="margin-top:4px">${R.top.map(x=>`<div class="hot" style="padding:3px 0"><span>⚠ ${esc(S.board[x.i].name)}${S.board[x.i].type==='prop'?`（${(H[x.i]||0)>=4?'旅館':(H[x.i]||0)+' 棟'}）`:''}</span><span>${Math.round(x.pr*100)}% · ${$(x.r)}</span></div>`).join('')}</div>`:'<div class="muted">下一步不會停到收費的地</div>')+`</div>`}).join('')+
+    `<div class="muted" style="margin-top:6px">照骰子機率算對方下一步停到你的地、要付的過路費平均值。百分比是停到那塊地的機率。</div>`);
+
+  const owned=S.board.map((B,i)=>({B,i,o:ownerOf(g,i)})).filter(x=>x.o>=0&&BUY.includes(x.B.type));
+  if(owned.length){
+    const rows=owned.map(x=>{const h0=x.B.type==='prop'?(H[x.i]||0):0,inv=(x.B.price||0)+h0*(x.B.build||0),m=inc[x.i]||{earn:0,hits:0};
+      return {...x,h0,inv,earn:m.earn,hits:m.hits,free:m.free||0,roi:inv?m.earn/inv:0}});
+    const top=[...rows].filter(r=>r.earn>0).sort((a,b)=>b.earn-a.earn).slice(0,5);
+    const free=[...rows].filter(r=>r.free>0).sort((a,b)=>b.free-a.free).slice(0,3);
+    h+=sec('earn','🏆','最會賺的地',top.length?`${esc(top[0].B.name)} ${$(top[0].earn)}`:'還沒收過錢',
+      (top.length?top.map(r=>`<div class="hot"><span>💰 ${esc(r.B.name)} <span class="tag" style="background:${pc(r.o)}">${nm(r.o)}</span></span><b>${$(r.earn)}（${r.hits} 次）</b></div>`).join(''):'<div class="muted">這局還沒有人收到過路費。</div>')+
+      (free.length?`<div style="font-weight:800;margin-top:12px">被踩到卻沒收到錢</div>`+free.map(r=>`<div class="hot"><span>${esc(r.B.name)} <span class="tag" style="background:${pc(r.o)}">${nm(r.o)}</span></span><b>${r.free} 次</b></div>`).join('')+`<div class="muted">抵押中、或沒有填過路費金額的次數。</div>`:''));
+    rows.sort((a,b)=>b.inv-a.inv);
+    const sums=[0,1].map(p=>{const rs=rows.filter(r=>r.o===p),inv=rs.reduce((a,r)=>a+r.inv,0),earn=rs.reduce((a,r)=>a+r.earn,0);return{rs,inv,earn,n:rs.length,roi:inv?earn/inv:0}});
+    h+=sec('table','📋','地產表・回本',two(p=>`${Math.round(sums[p].roi*100)}%`),
+      `<div class="edwrap" style="max-height:none;padding:0 6px"><table class="ed"><tr style="color:var(--muted);font-size:12px"><td>地產</td><td>房子</td><td style="text-align:right">投入</td><td style="text-align:right">已收</td><td style="text-align:right">回本</td></tr>`+
+      rows.map(r=>`<tr><td><span class="tag" style="background:${pc(r.o)};padding:1px 6px">${esc(P(r.o).name.slice(0,2))}</span> ${esc(r.B.name)}${isM(g,r.i)?' <span style="color:var(--stamp);font-size:12px">抵押</span>':''}</td>
+        <td>${r.B.type==='prop'?(r.h0>=4?'旅館':r.h0):'—'}</td><td style="text-align:right">${$(r.inv)}</td><td style="text-align:right">${$(r.earn)}</td>
+        <td style="text-align:right;font-weight:800;color:${r.roi>=1?'var(--teal)':'var(--ink)'}">${Math.round(r.roi*100)}%</td></tr>`).join('')+
+      [0,1].map(p=>{const S2=sums[p];if(!S2.n)return '';const rs=S2.rs,hh=rs.filter(r=>r.B.type==='prop'&&r.h0<4).reduce((a,r)=>a+r.h0,0),ht=rs.filter(r=>r.B.type==='prop'&&r.h0>=4).length;
+        return `<tr style="background:#fff3d6;font-weight:800;border-top:2px solid var(--ink)"><td><span class="tag" style="background:${pc(p)};padding:1px 6px">${esc(P(p).name.slice(0,2))}</span> 合計 ${S2.n} 塊</td>
+          <td style="font-size:12px">${hh}棟${ht?`+${ht}旅`:''}</td><td style="text-align:right">${$(S2.inv)}</td><td style="text-align:right">${$(S2.earn)}</td>
+          <td style="text-align:right;color:${S2.roi>=1?'var(--teal)':'var(--ink)'}">${Math.round(S2.roi*100)}%</td></tr>
+          <tr style="color:var(--muted);font-size:12px"><td>　平均每塊</td><td></td><td style="text-align:right">${$(S2.inv/S2.n)}</td><td style="text-align:right">${$(S2.earn/S2.n)}</td><td></td></tr>`}).join('')+`</table></div>
+      <div class="muted" style="margin-top:6px">回本＝在這塊地收到的過路費 ÷ 投入金額，100% 以上就是已經賺回來了。標題右邊是兩個人整體的回本率。</div>`);
+  }else h+=`<div class="muted" style="margin:10px 0">這局還沒有人買地。</div>`;
+
+  const npt=g.events.filter(e=>e.val).length;
+  h+=sec('chart','📈','資產走勢',npt>=2?'點開看圖':'資料還不夠',
+    npt>=2?(op('chart')?`<div class="chartwrap"><canvas id="ac"></canvas></div>`:''):`<div class="muted">再走幾步就會出現走勢圖。</div>`);
+  return h;
+}
+function oldAssetPanelUnused(){
+  const g=game(),A=[0,1].map(p=>assets(g,p)),inc=income(g);
+  const card=p=>{const a=A[p];return `<div class="hlc" style="background:${pc(p)}"><div class="k">${esc(P(p).name)}</div>
+    <div class="v" style="font-size:26px">$${a.inv.toLocaleString()}</div><div class="s">投入總額（地價＋房子）</div>
+    <div class="s" style="margin-top:6px;line-height:1.6">地產 ${a.prop} 塊 · ${SN()} ${a.sp} 個<br>房子 ${a.house} 棟 · 旅館 ${a.hotel} 間<br>抵押中 ${a.mort} 塊 · 還能抵押 $${a.mcash.toLocaleString()}</div>
+    ${(()=>{const L=liq(g,p);return `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.5)"><div class="s">全部變現可拿</div><div class="v" style="font-size:22px">$${L.total.toLocaleString()}</div><div class="s">賣房子 $${L.house.toLocaleString()} ＋ 抵押地 $${L.mort.toLocaleString()}</div></div>`})()}</div>`};
+  let h=`<div class="hl">${card(0)}${card(1)}</div><div class="muted" style="margin-top:6px">「全部變現可拿」＝房子全部用建價一半賣回銀行，再把所有沒抵押的地抵押掉，總共能拿到的錢（再加上你手上的現金，就是你最多能付多少）。</div>`;
+  const tot=A[0].inv+A[1].inv;
+  if(tot){h+=`<div class="stack" style="height:16px;margin-top:10px">${[0,1].map(p=>A[p].inv?`<span style="width:${A[p].inv/tot*100}%;background:${pc(p)}"></span>`:'').join('')}</div>
+    <div class="legend"><span>${esc(P(0).name)} ${Math.round(A[0].inv/tot*100)}%</span><span>${esc(P(1).name)} ${Math.round(A[1].inv/tot*100)}%</span></div>`}
+  h+=`<div class="muted" style="margin-top:6px">旅館照 4 次建築費算。「還能抵押」是沒抵押的地的抵押價加總（有房子的要先賣房子才能抵押）。</div>`;
+
+  h+=`<h3>收租實力：對方下一步平均要付多少</h3>`;
+  [0,1].forEach(p=>{const R=rentPower(g,p),o=1-p;
+    h+=`<div class="luck"><b style="color:${pc(o)}">${esc(P(o).name)}</b> 從「${esc((S.board[g.pos[o]]||{}).name||'?')}」出發，下一步平均要付 <b style="color:${pc(p)}">${esc(P(p).name)}</b> <b>$${Math.round(R.E).toLocaleString()}</b>`+
+      (R.top.length?`<div style="margin-top:4px">${R.top.map(x=>`<div class="hot" style="padding:3px 0"><span>⚠ ${esc(S.board[x.i].name)}${S.board[x.i].type==='prop'?`（${(hz(g)[x.i]||0)>=4?'旅館':(hz(g)[x.i]||0)+' 棟'}）`:''}</span><span>${Math.round(x.pr*100)}% · $${x.r.toLocaleString()}</span></div>`).join('')}</div>`:'<div class="muted">下一步不會停到收費的地</div>')+`</div>`});
+
+  h+=`<h3>資產走勢（每一步後的投入總額）</h3>`;
+  h+=g.events.filter(e=>e.val).length>=2?`<div class="chartwrap"><canvas id="ac"></canvas></div>`:`<div class="muted">從這個版本開始記錄，再走幾步就會出現走勢圖。在「管理地產」手動改的地主或房子，會在下一步一起反映。</div>`;
+
+  const owned=S.board.map((B,i)=>({B,i,o:ownerOf(g,i)})).filter(x=>x.o>=0&&BUY.includes(x.B.type));
+  if(owned.length){
+    const row=x=>{const h0=x.B.type==='prop'?(hz(g)[x.i]||0):0,inv=(x.B.price||0)+h0*(x.B.build||0),m=inc[x.i]||{earn:0,hits:0};
+      return {...x,h0,inv,earn:m.earn,hits:m.hits,free:m.free||0,roi:inv?m.earn/inv:0}};
+    const rows=owned.map(row);
+    const top=[...rows].filter(r=>r.earn>0).sort((a,b)=>b.earn-a.earn).slice(0,3);
+    const free=[...rows].filter(r=>r.free>0).sort((a,b)=>b.free-a.free).slice(0,3);
+    if(top.length)h+=`<h3>最會賺的地</h3>`+top.map(r=>`<div class="hot"><span>💰 ${esc(r.B.name)} <span class="tag" style="background:${pc(r.o)}">${esc(P(r.o).name)}</span></span><b>$${r.earn.toLocaleString()}（${r.hits} 次）</b></div>`).join('');
+    if(free.length)h+=`<h3>被踩到卻沒收到錢</h3>`+free.map(r=>`<div class="hot"><span>${esc(r.B.name)} <span class="tag" style="background:${pc(r.o)}">${esc(P(r.o).name)}</span></span><b>${r.free} 次</b></div>`).join('')+`<div class="muted">抵押中、或沒有填過路費金額的次數。</div>`;
+    rows.sort((a,b)=>b.inv-a.inv);
+    h+=`<h3>地產表（照投入金額排序）</h3><div class="edwrap" style="max-height:none;padding:0 6px"><table class="ed"><tr style="color:var(--muted);font-size:12px"><td>地產</td><td>房子</td><td style="text-align:right">投入</td><td style="text-align:right">已收</td><td style="text-align:right">回本</td></tr>`+
+      rows.map(r=>`<tr><td><span class="tag" style="background:${pc(r.o)};padding:1px 6px">${esc(P(r.o).name).slice(0,2)}</span> ${esc(r.B.name)}${isM(g,r.i)?' <span style="color:var(--stamp);font-size:12px">抵押</span>':''}</td>
+        <td>${r.B.type==='prop'?(r.h0>=4?'旅館':r.h0):'—'}</td><td style="text-align:right">$${r.inv.toLocaleString()}</td><td style="text-align:right">$${r.earn.toLocaleString()}</td>
+        <td style="text-align:right;font-weight:800;color:${r.roi>=1?'var(--teal)':'var(--ink)'}">${Math.round(r.roi*100)}%</td></tr>`).join('')+
+      [0,1].map(p=>{const rs=rows.filter(r=>r.o===p);if(!rs.length)return '';
+        const inv=rs.reduce((a,r)=>a+r.inv,0),earn=rs.reduce((a,r)=>a+r.earn,0),hh=rs.filter(r=>r.B.type==='prop'&&r.h0<4).reduce((a,r)=>a+r.h0,0),ht=rs.filter(r=>r.B.type==='prop'&&r.h0>=4).length,roi=inv?earn/inv:0,n=rs.length;
+        return `<tr style="background:#fff3d6;font-weight:800;border-top:2px solid var(--ink)"><td><span class="tag" style="background:${pc(p)};padding:1px 6px">${esc(P(p).name).slice(0,2)}</span> 合計 ${n} 塊</td>
+          <td style="font-size:12px">${hh}棟${ht?`+${ht}旅`:''}</td><td style="text-align:right">$${inv.toLocaleString()}</td><td style="text-align:right">$${earn.toLocaleString()}</td>
+          <td style="text-align:right;color:${roi>=1?'var(--teal)':'var(--ink)'}">${Math.round(roi*100)}%</td></tr>
+          <tr style="color:var(--muted);font-size:12px"><td>　平均每塊</td><td></td><td style="text-align:right">$${Math.round(inv/n).toLocaleString()}</td><td style="text-align:right">$${Math.round(earn/n).toLocaleString()}</td><td></td></tr>`}).join('')+`</table></div>
+      <div class="muted" style="margin-top:6px">回本＝這局在這塊地收到的過路費 ÷ 投入金額，100% 以上就是已經賺回來了。合計那列的回本＝全部收到的 ÷ 全部投入。</div>`;
+  }else h+=`<div class="muted" style="margin-top:12px">這局還沒有人買地。</div>`;
+  return h;
+}
+function drawAssetChart(){
+  if(chart2){chart2.destroy();chart2=null}
+  const c=document.getElementById('ac');if(!c||!window.Chart)return;
+  const g=game(),pts=[];g.events.forEach((e,k)=>{if(e.val)pts.push({k:k+1,v:e.val})});
+  chart2=new Chart(c,{type:'line',data:{labels:pts.map(x=>'#'+x.k),datasets:[0,1].map(p=>({label:P(p).name,data:pts.map(x=>x.v[p]),borderColor:pc(p),backgroundColor:pc(p),pointRadius:0,borderWidth:2.5,tension:.25}))},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{boxWidth:10,font:{size:11}}},tooltip:{callbacks:{label:x=>`${x.dataset.label}: $${x.parsed.y.toLocaleString()}`}}},
+      scales:{y:{ticks:{callback:v=>'$'+v.toLocaleString(),font:{size:10}},grid:{color:'#eee4cf'}},x:{grid:{display:false},ticks:{maxTicksLimit:8,font:{size:10}}}}}});
+}
+function liqOrder(g,p){
+  const H=hz(g);
+  return S.board.map((B,i)=>({B,i})).filter(({B,i})=>BUY.includes(B.type)&&ownerOf(g,i)===p).map(({B,i})=>{
+    const hn=B.type==='prop'?(H[i]||0):0,m=isM(g,i),half=Math.floor((B.build||0)/2),hv=half*(hn>=4?4:hn),mv=mortVal(i)||0;
+    let loss=m?0:(rentFor(g,i)||0);
+    if(!m&&B.type==='special'){const c=Math.min(4,stationCount(g,p)),SR=S.stationRent||STATION_RENT.slice(1),r=n=>n>0?(SR[n-1]||0):0;loss=c*r(c)-(c-1)*r(c-1)}
+    const get=m?0:hv+mv;
+    return{B,i,hn,m,half,hv,mv,get,loss,grp:m?2:hn?1:0,ratio:get?loss/get:1e9}})
+  .sort((a,b)=>a.grp-b.grp||a.ratio-b.ratio||b.get-a.get);
+}
+function liq(g,p){const H=hz(g);let house=0,mort=0;
+  S.board.forEach((B,i)=>{if(!BUY.includes(B.type)||ownerOf(g,i)!==p||isM(g,i))return;
+    const hn=B.type==='prop'?(H[i]||0):0;house+=Math.floor((B.build||0)/2)*(hn>=4?4:hn);mort+=mortVal(i)||0});
+  return{house,mort,total:house+mort}}
+function simplePanel(){
+  const g=game(),s=stats(g.events).s,A=[0,1].map(p=>assets(g,p)),RP=[0,1].map(p=>rentPower(g,p).E),r=record();
+  const nm=p=>esc(P(p).name);
+  let v;
+  if(!(s[0].n+s[1].n))v='這局還沒開始記錄，先去擲骰子吧！';
+  else if(s[0].opp===s[1].opp)v=`目前兩個人踩到對方的地一樣多（${s[0].opp} 次）。`;
+  else{const w=s[0].opp>s[1].opp?0:1;v=`目前比較衰的是 <b style="color:${pc(w)}">${nm(w)}</b>，多踩了 ${Math.abs(s[0].opp-s[1].opp)} 次對方的地。`}
+  const rows=[
+    ['踩到對方的地',p=>s[p].opp,x=>x+' 次',true],
+    ['付給對方的過路費',p=>s[p].rent,x=>'$'+x.toLocaleString(),true],
+    ['擁有的地',p=>A[p].prop+A[p].sp,x=>x+' 塊',false],
+    ['房子 / 旅館',p=>A[p].house+A[p].hotel*5,(x,p)=>`${A[p].house} 棟 / ${A[p].hotel} 間`,false],
+    ['房產總價值',p=>A[p].inv,x=>'$'+x.toLocaleString(),false],
+    ['全部變現可拿',p=>liq(g,p).total,x=>'$'+x.toLocaleString(),false],
+    ['對方下一步平均付你',p=>RP[p],x=>'$'+Math.round(x).toLocaleString(),false]];
+  let h=`<div class="verdict" style="margin-top:0;font-size:17px">${v}</div>
+    <table class="simple"><tr><th></th>${[0,1].map(p=>`<th style="color:${pc(p)}">${nm(p)}</th>`).join('')}</tr>`+
+    rows.map(([l,f,fmt,bad])=>{const a=f(0),b=f(1),win=a===b?-1:(a>b)!==bad?0:1;
+      return `<tr><td>${l}</td>${[0,1].map(p=>`<td class="${win===p?'win':''}" style="${win===p?`color:${pc(p)}`:''}">${fmt(f(p),p)}${win===p?' 👑':''}</td>`).join('')}</tr>`}).join('')+`</table>
+    <div class="muted" style="margin-top:6px">👑 表示這一項比較好：踩得少、付得少、地多、房子多、價值高、收得多。「全部變現可拿」＝房子全部用建價一半賣掉＋地全部抵押，能拿到的錢（不含手上現金）。</div>
+    <div class="luck" style="margin-top:10px">🏆 全部 ${S.games.filter(g=>g.events.some(e=>!e.nl)).length} 局戰績：${nm(0)} 比較衰 <b>${r[0]}</b> 局 · ${nm(1)} 比較衰 <b>${r[1]}</b> 局${r[2]?` · 平手 ${r[2]} 局`:''}</div>
+    <button class="sb" data-act="stmode:detail" style="margin-top:12px">看詳細統計 →</button>`;
+  return h;
+}
 function statsPanel(){
+  const mode=S.stMode==='detail'?'detail':'simple';
+  let top=`<div class="seg" style="margin-bottom:12px"><button data-act="stmode:simple" class="${mode==='simple'?'on':''}">簡單</button><button data-act="stmode:detail" class="${mode==='detail'?'on':''}">詳細</button></div>`;
+  if(mode==='simple')return top+simplePanel();
+  top+=`<div class="seg" style="margin:0 0 12px 8px"><button data-act="stv:land" class="${ui.stv!=='asset'?'on':''}">踩地統計</button><button data-act="stv:asset" class="${ui.stv==='asset'?'on':''}">資產分析</button></div>`;
+  return top+(ui.stv==='asset'?assetPanel():landPanel());
+}
+function oldStatsPanelUnused(){
+  const top=`<div class="seg" style="margin-bottom:12px"><button data-act="stv:land" class="${ui.stv!=='asset'?'on':''}">踩地統計</button><button data-act="stv:asset" class="${ui.stv==='asset'?'on':''}">資產分析</button></div>`;
+  return top+(ui.stv==='asset'?assetPanel():landPanel());
+}
+function asec(k,icon,title,head,body){const op=ui.aopen&&ui.aopen.has(k)?'open':'';
+  return `<details class="asec" data-asec="${k}" ${op}><summary><span class="at">${icon} ${title}</span><span class="ah">${head}</span></summary><div class="ab">${body}</div></details>`}
+function landPanel(){
+  const ev=scopeEvents(),{s,sq}=stats(ev),nm=p=>esc(P(p).name),two=f=>[0,1].map(p=>`<b style="color:${pc(p)}">${f(p)}</b>`).join(' · ');
+  let h=`<div class="seg" style="margin-bottom:12px"><button data-act="scope:game" class="${ui.scope==='game'?'on':''}">這一局</button><button data-act="scope:all" class="${ui.scope==='all'?'on':''}">全部 ${S.games.length} 局</button></div>`;
+  if(!ev.some(e=>!e.nl))return h+`<div class="muted">還沒有資料，先去記錄幾步吧。</div>`;
+  const pct=(a,b)=>b?Math.round(a/b*100):0;
+  const tot=s[0].n+s[1].n,played=S.games.filter(g=>g.events.some(e=>!e.nl)).length;
+  if(tot<40||(ui.scope==='all'&&played<3))h+=`<div class="warnbox">📊 資料還不多（${tot} 步${ui.scope==='all'?`、${played} 局`:''}），參考就好。累積到 3 局、上百步會比較準。</div>`;
+  h+=`<div class="hl">${[0,1].map(p=>`<div class="hlc" style="background:${pc(p)}"><div class="k">${nm(p)} 踩到 ${nm(1-p)} 的地</div>
+    <div class="v">${s[p].opp}<span style="font-size:16px"> 次</span></div><div class="s">佔 ${pct(s[p].opp,s[p].n)}%（共 ${s[p].n} 步）· 付 $${s[p].rent.toLocaleString()}</div></div>`).join('')}</div>`;
+  const ra=pct(s[0].opp,s[0].n),rb=pct(s[1].opp,s[1].n);
+  h+=`<div class="verdict">${Math.abs(ra-rb)<5?`你們踩到對方地的比例差不多（${ra}% 對 ${rb}%），目前看起來很公平。`:`<b>${nm(ra>rb?0:1)}</b> 比較常踩到對方的地：${Math.max(ra,rb)}% 對 ${Math.min(ra,rb)}%。`}</div>`;
+  h+=`<div class="muted" style="margin:10px 0 4px">👇 點下面的標題可以展開看細節</div>`;
+
+  if(ui.scope==='all'){const r=record();
+    h+=asec('rec','🏆','戰績（誰比較衰）',two(p=>r[p]+' 局'),
+      `<div class="sumgrid">${[0,1].map(p=>`<div class="hlc" style="background:${pc(p)}"><div class="k">${nm(p)} 比較衰</div><div class="v">${r[p]}<span style="font-size:16px"> 局</span></div></div>`).join('')}</div>${r[2]?`<div class="muted">平手 ${r[2]} 局</div>`:''}<div class="muted">每一局看誰踩到對方的地比較多次。</div>`)}
+
+  const seg=[['own','自己的地',p=>pc(p)],['opp','對方的地',p=>pc(1-p)],['om','對方抵押的地','#d9b3a8'],['none','空地','#cdbf9f'],['sp','特殊格','#7d7466']];
+  h+=asec('kind','🧩','停在哪種格子',two(p=>`踩對方 ${pct(s[p].opp,s[p].n)}%`),
+    [0,1].map(p=>{const x=s[p];return `<div style="font-size:14px;font-weight:700;margin-top:8px">${nm(p)} <span class="muted">· 自己 ${x.own} / 對方 ${x.opp}${x.om?` / 對方抵押 ${x.om}`:''} / 空地 ${x.none} / 特殊 ${x.sp}</span></div>
+    <div class="stack">${seg.map(([k,,c])=>x[k]?`<span style="width:${x[k]/x.n*100}%;background:${typeof c==='function'?c(p):c};${k==='opp'?'background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 4px,transparent 4px 8px)':''}"></span>`:'').join('')}</div>`}).join('')+
+    `<div class="legend"><span><i style="background:${pc(0)}"></i>${nm(0)}的地</span><span><i style="background:${pc(1)}"></i>${nm(1)}的地（斜線＝踩到對方）</span><span><i style="background:#d9b3a8"></i>對方抵押的地</span><span><i style="background:#cdbf9f"></i>空地</span><span><i style="background:#7d7466"></i>特殊格</span></div>`);
+
+  const lk=[0,1].map(p=>{const x=s[p],d=x.lopp-x.exp;return{x,d,short:x.ln<5?'步數太少':Math.abs(d)<1.5?'正常':d>0?'有點衰':'運氣好',
+    long:x.ln<5?'步數還太少，先不判斷':Math.abs(d)<1.5?'在正常範圍內，不算特別倒楣':d>0?`<b style="color:var(--stamp)">比預期多 ${d.toFixed(1)} 次，真的有點衰</b>`:`<b style="color:var(--teal)">比預期少 ${(-d).toFixed(1)} 次，運氣算好</b>`}});
+  h+=asec('luck','🍀','運氣差還是地段好',two(p=>lk[p].short),
+    [0,1].map(p=>{const {x,long}=lk[p];return `<div class="luck"><b style="color:${pc(p)}">${nm(p)}</b>：擲骰子走的 ${x.ln} 步裡，理論上會踩到對方地 <b>${x.exp.toFixed(1)}</b> 次，實際 <b>${x.lopp}</b> 次。${long}。</div>`}).join('')+
+    `<div class="muted" style="margin-top:6px">每一步照骰子機率算「停到對方沒抵押的地」的機會再加總。被卡片移動、或直接點格子記的步數不算。</div>`);
+
+  const net=s[0].rent-s[1].rent;
+  h+=asec('pay','💸','互相付的過路費',net===0?'打平':`<b style="color:${pc(net>0?0:1)}">${nm(net>0?0:1)}</b> 多付 $${Math.abs(net).toLocaleString()}`,
+    `<div class="luck">${nm(0)} 付給 ${nm(1)}：<b>$${s[0].rent.toLocaleString()}</b><br>${nm(1)} 付給 ${nm(0)}：<b>$${s[1].rent.toLocaleString()}</b></div>`+
+    (ui.scope==='game'?(()=>{const g=game(),cnt=[0,1].map(p=>Object.values(g.owners).filter(o=>o===p).length);return `<div class="luck">目前地產：${nm(0)} <b>${cnt[0]}</b> 塊 · ${nm(1)} <b>${cnt[1]}</b> 塊</div>`})():''));
+
+  const hot=sq.map((c,i)=>({c,i})).filter(x=>x.c).sort((a,b)=>b.c-a.c).slice(0,5);
+  h+=asec('hot','📍','最常停的格子',hot.length?`${esc(S.board[hot[0].i].name)} ${hot[0].c} 次`:'—',
+    hot.map(x=>{const o=ownerOf(game(),x.i);return `<div class="hot"><span>${esc(S.board[x.i].name)} ${o>=0&&ui.scope==='game'?`<span class="tag" style="background:${pc(o)}">${nm(o)}</span>`:''}</span><b>${x.c} 次</b></div>`}).join('')+`<div class="muted" style="margin-top:6px">想看整張棋盤的熱度，切到上面的「熱度圖」。</div>`);
+
+  const dn=s[0].dn+s[1].dn,op=ui.aopen&&ui.aopen.has('dice');
+  h+=asec('dice','🎲','骰子點數分布',dn?`${dn} 次`:'還沒有資料',
+    dn?(op?`<div class="chartwrap"><canvas id="dc"></canvas></div><div class="muted">長條是實際擲出的比例，虛線是理論機率。</div>`:''):`<div class="muted">有選骰子點數的步數才會算進來。</div>`);
+  return h;
+}
+function oldLandPanelUnused(){
   const ev=scopeEvents(),{s,sq}=stats(ev),A=P(0),B=P(1);
   let h=`<div class="seg" style="margin-bottom:12px"><button data-act="scope:game" class="${ui.scope==='game'?'on':''}">這一局</button><button data-act="scope:all" class="${ui.scope==='all'?'on':''}">全部 ${S.games.length} 局</button></div>`;
   if(!ev.length)return h+`<div class="muted">還沒有資料，先去記錄幾步吧。</div>`;
@@ -650,8 +918,7 @@ function migrate(){if(!S.ver||!VERSIONS[S.ver])S.ver='eu';if(S.lane===undefined)
 function setPanel(){
   let vh=`<h3>大富翁版本</h3><div class="players">${Object.entries(VERSIONS).map(([k,v])=>`<button class="pbtn ${S.ver===k?'on':''}" style="--pc:var(--ink)" data-act="ver:${k}">${esc(v.name)}</button>`).join('')}</div>
     <div class="muted" style="margin:6px 0 4px">每個版本的棋盤設定、局數、記錄和統計都分開存，切換不會弄丟。玩家名字共用。</div>`;
-  let h=vh+`<h3>玩家</h3><div class="players">${[0,1].map(i=>`<div><input class="pname" data-pname="${i}" value="${esc(P(i).name)}" style="border-color:${pc(i)}"></div>`).join('')}</div>`;
-  h+=`<h3>棋盤格子（${N()} 格）</h3><div class="muted" style="margin-bottom:8px">點一格展開，可以改名稱、類型、地價、過路費、建築費、抵押價。改完點別的地方就會自動存起來。只有「地產、${SN()}」可以被買，${SN()}不能蓋房子。</div>
+  let h=vh+`<h3>玩家</h3><div class="players">${[0,1].map(i=>`<div><input class="pname" data-pname="${i}" value="${esc(P(i).name)}" style="border-color:${pc(i)}"></div>`).join('')}</div>`;  h+=`<h3>棋盤格子（${N()} 格）</h3><div class="muted" style="margin-bottom:8px">點一格展開，可以改名稱、類型、地價、過路費、建築費、抵押價。改完點別的地方就會自動存起來。只有「地產、${SN()}」可以被買，${SN()}不能蓋房子。</div>
     <div class="row" style="margin-bottom:8px"><button class="ghost" data-act="addsq">＋ 加 2 格</button><button class="ghost" data-act="delsq">－ 減 2 格</button><button class="ghost warn" data-act="resetboard">還原${esc(VER().name)}預設</button></div>
     <div class="edwrap">${S.board.map((B,i)=>boardRow(B,i)).join('')}</div>
     <h3>${SN()}過路費（看地主有幾個${SN()}）</h3>
@@ -671,7 +938,8 @@ function renderSide(){
   let h=`<div class="tabs">${t.map(([k,l])=>`<button data-act="tab:${k}" class="${ui.tab===k?'on':''}">${l}</button>`).join('')}</div>`;
   h+=ui.tab==='rec'?recPanel():ui.tab==='stats'?statsPanel():ui.tab==='hist'?histPanel():setPanel();
   document.getElementById('side').innerHTML=h;
-  if(ui.tab==='stats')drawChart();else if(chart){chart.destroy();chart=null}
+  if(ui.tab==='stats'&&S.stMode==='detail'){if(ui.stv==='asset'){if(chart){chart.destroy();chart=null}drawAssetChart()}else{if(chart2){chart2.destroy();chart2=null}drawChart()}}
+  else{if(chart){chart.destroy();chart=null}if(chart2){chart2.destroy();chart2=null}}
 }
 function render(){
   renderModes();renderBoard();
@@ -699,7 +967,9 @@ function summaryHTML(){
     ${has?`<div class="sumgrid">${[0,1].map(p=>`<div class="hlc" style="background:${pc(p)}"><div class="k">${esc(P(p).name)} 踩到 ${esc(P(1-p).name)} 的地</div><div class="v">${s[p].opp}<span style="font-size:16px"> 次</span></div><div class="s">付了 $${s[p].rent.toLocaleString()} · 共 ${s[p].n} 步</div></div>`).join('')}</div>
     <div class="luck">過路費：${net===0?'互相打平':`<b>${esc(P(net>0?0:1).name)}</b> 多付了 $${Math.abs(net).toLocaleString()}`}</div>`:''}
     <div class="luck">到目前的戰績（含這局）：${A} 比較衰 <b>${r[0]}</b> 局 · ${B} 比較衰 <b>${r[1]}</b> 局${r[2]?` · 平手 ${r[2]} 局`:''}</div>
-    <div class="muted" style="margin-top:8px">開新的一局後，地主、房子和位置都會重來；這局的記錄會留在統計和歷史裡。記得順便到設定頁備份。</div>
+    <div class="muted" style="margin-top:8px">開新的一局後，地主、房子和位置都會重來；這局的記錄會留在統計和歷史裡。</div>
+    ${!S.lastBackup||Date.now()-S.lastBackup>86400000?`<div class="warnbox" style="margin-top:10px">💾 ${S.lastBackup?'已經超過一天沒備份了':'還沒有備份過'}，建議先備份再開新局。
+      <div class="row" style="margin-top:8px"><button class="ghost" data-act="export">⬇ 下載備份檔</button><button class="ghost" data-act="copybk">📋 複製備份文字</button></div></div>`:`<div class="muted" style="margin-top:6px">✓ 今天已經備份過了。</div>`}
     <button class="sb red" data-act="confirmnew" style="margin-top:14px">開始新的一局</button>
     <div class="sh-foot"><span></span><button class="ghost" data-act="cancel">先不要，繼續這局</button></div></div></div>`;
 }
@@ -713,31 +983,30 @@ async function setWake(on,auto){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ui.wake)setWake(true,true)});
 function renderHeader(){const b=document.getElementById('wakebtn');if(b){b.className='wake'+(ui.wake?' on':'');b.textContent=ui.wake?'☀ 螢幕常亮：開':'☾ 螢幕常亮：關'}}
-function closeSheet(){Object.assign(ui,{sheet:false,sel:null,dice:null,rent:'',spinPick:null,picking:false,tgt:null,pendUse:null,manage:null,moved:false,summary:false})}
+function closeSheet(){Object.assign(ui,{sheet:false,sel:null,dice:null,rent:'',spinPick:null,picking:false,tgt:null,pendUse:null,manage:null,moved:false,summary:false,broke:false,evEdit:null})}
 function sellLand(i){
   const g=game(),o=ownerOf(g,i);if(o<0||isM(g,i)||(hz(g)[i]||0)>0)return;
   delete g.owners[i];
-  g.events.push({nl:true,p:o,sq:i,sold:true,prevPos:g.pos[o],prevTurn:g.turn,prevSkip:{...(g.skip||{})},t:Date.now()});
+  g.events.push({nl:true,p:o,sq:i,sold:true,prevPos:g.pos[o],prevTurn:g.turn,prevSkip:{...(g.skip||{})},t:Date.now()});snap(g,g.events[g.events.length-1]);
   ui.manage=null;save();render();
 }
 function setMort(i,on){
   const g=game(),o=ownerOf(g,i);if(o<0)return;
   if(on){if((hz(g)[i]||0)>0)return;mg(g)[i]=1}else delete mg(g)[i];
-  g.events.push({nl:true,p:o,sq:i,mortSet:on,prevPos:g.pos[o],prevTurn:g.turn,prevSkip:{...(g.skip||{})},t:Date.now()});
+  g.events.push({nl:true,p:o,sq:i,mortSet:on,prevPos:g.pos[o],prevTurn:g.turn,prevSkip:{...(g.skip||{})},t:Date.now()});snap(g,g.events[g.events.length-1]);
   save();render();
 }
 function usePend(i){
   const g=game(),T=ui.pendUse,H=hz(g);g.pend=g.pend||{};if(!(g.pend[T]>0))return;
   g.pend[T]--;H[i]=(H[i]||0)+1;
-  g.events.push({nl:true,p:T,sq:i,hsq:i,hd:1,usePend:T,prevPos:g.pos[T],prevTurn:g.turn,prevSkip:{...(g.skip||{})},t:Date.now()});
+  g.events.push({nl:true,p:T,sq:i,hsq:i,hd:1,usePend:T,prevPos:g.pos[T],prevTurn:g.turn,prevSkip:{...(g.skip||{})},t:Date.now()});snap(g,g.events[g.events.length-1]);
   closeSheet();save();render();
 }
 function commit(kind,x){
   const g=game(),p=g.turn,o=1-p,n=N(),sq=ui.sel,B=S.board[sq],H=hz(g);g.skip=g.skip||{};
   const prev=g.pos[p],owner=ownerOf(g,sq);
   let exp=0;for(const [d,pr] of dist(prev)){const t=dest(prev,d);if(ownerOf(g,t)===o&&!isM(g,t))exp+=pr}
-  const e={p,dice:ui.dice||null,one:inLane(prev)||undefined,moved:!!ui.moved||!ui.dice||undefined,sq,stype:B.type,owner,mort:isM(g,sq)||undefined,houses:H[sq]||0,rent:0,prevPos:prev,prevTurn:p,prevSkip:{...g.skip},expOpp:+exp.toFixed(4),t:Date.now()};
-  if(kind==='buy'){e.bought=true;g.owners[sq]=p}
+  const e={p,dice:ui.dice||null,one:inLane(prev)||undefined,moved:!!ui.moved||!ui.dice||undefined,sq,stype:B.type,owner,mort:isM(g,sq)||undefined,houses:H[sq]||0,rent:0,prevPos:prev,prevTurn:p,prevSkip:{...g.skip},expOpp:+exp.toFixed(4),t:Date.now()};  if(kind==='buy'){e.bought=true;g.owners[sq]=p}
   if(kind==='usepend'){g.pend=g.pend||{};if((g.pend[p]||0)>0&&(H[sq]||0)<4){g.pend[p]--;e.usePend=p;e.hsq=sq;e.hd=1;H[sq]=(H[sq]||0)+1}}
   if(kind==='redeem'){e.redeem=true;delete mg(g)[sq]}
   if(kind==='build'){e.built=true;H[sq]=(H[sq]||0)+1}
@@ -748,6 +1017,7 @@ function commit(kind,x){
   if(kind==='gostart'){const s0=S.board.findIndex(x=>x.type==='start');g.pos[p]=s0<0?0:s0;e.gostart=true}
   if(B.type==='pause')g.skip[p]=1;
   if(kind==='again')e.again=true;
+  snap(g,e);
   let next=(B.type==='again'||kind==='again')?p:o;
   if(next===o&&g.skip[o]){delete g.skip[o];next=p}
   g.turn=next;
@@ -772,7 +1042,7 @@ function rollTo(d){
   const g=game(),p=g.turn,from=g.pos[p];if(inLane(from)&&d>6)return;const path=walkPath(from,d);let k=0;
   Object.assign(ui,{busy:true,dice:d,picking:false,sheet:false,anim:{p,at:from}});renderSide();
   const t=setInterval(()=>{ui.anim.at=path[k];k++;renderBoard();
-    if(k>=path.length){clearInterval(t);setTimeout(()=>{Object.assign(ui,{anim:null,busy:false,sel:path[path.length-1],sheet:true,moved:false,spinPick:null});prefillRent();render()},280)}},110);
+    if(k>=path.length){clearInterval(t);setTimeout(()=>{Object.assign(ui,{anim:null,busy:false,sel:path[path.length-1],sheet:true,moved:false,spinPick:null,broke:false});prefillRent();render()},280)}},110);
 }
 function prefillRent(){const g=game(),sq=ui.sel;ui.rent='';if(sq==null)return;
   if(ownerOf(g,sq)===1-g.turn){const r=rentFor(g,sq);if(r!=null)ui.rent=String(r)}}
@@ -797,7 +1067,10 @@ function copyBackup(){
   const ok=()=>{alert('已複製！貼到備忘錄、LINE 給自己或任何地方存起來就好。');markBackup()};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,()=>fallbackCopy(t,ok));else fallbackCopy(t,ok);
 }
-function fallbackCopy(t,ok){const ta=document.getElementById('imptxt');if(!ta)return;ta.value=t;ta.focus();ta.select();try{if(document.execCommand('copy')){ok();return}}catch(e){}alert('請手動長按下面的文字，全選後複製。')}
+function fallbackCopy(t,ok){let ta=document.getElementById('imptxt'),tmp=false;
+  if(!ta){ta=document.createElement('textarea');ta.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';document.body.appendChild(ta);tmp=true}
+  ta.value=t;ta.focus();ta.select();let done=false;try{done=document.execCommand('copy')}catch(e){}
+  if(tmp)ta.remove();if(done){ok();return}alert(tmp?'這台裝置不能自動複製，請改用「下載備份檔」，或到「設定」頁用複製備份文字。':'請手動長按下面的文字，全選後複製。')}
 function importText(t){
   let o;try{o=JSON.parse(t)}catch(e){alert('看不懂這份備份，請確認有完整貼上。');return}
   const d=o&&o.data?o.data:o;
@@ -816,7 +1089,7 @@ document.addEventListener('click',ev=>{
     if(ui.mode==='own'){if(!BUY.includes(S.board[i].type))return;ui.manage=i;render();return}
     if(ui.busy)return;
     if(!ui.picking)ui.dice=null;
-    Object.assign(ui,{sel:i,sheet:true,picking:false,moved:true,spinPick:null,tab:'rec'});prefillRent();render();return}
+    Object.assign(ui,{sel:i,sheet:true,picking:false,moved:true,spinPick:null,broke:false,tab:'rec'});prefillRent();render();return}
   const b=ev.target.closest('[data-act]');if(!b)return;
   if(ui.busy)return;
   const [act,arg,arg2,arg3]=b.dataset.act.split(':');const g=game();
@@ -824,7 +1097,12 @@ document.addEventListener('click',ev=>{
     case 'commit':commit(arg);return;
     case 'setown':{const i=ui.manage;if(i==null)break;const k=+arg;
       if(k<0){delete g.owners[i];delete hz(g)[i];delete mg(g)[i]}else g.owners[i]=k;save();break}
-    case 'hadj':{const i=ui.manage;if(i==null||isM(g,i))break;const H=hz(g);H[i]=Math.min(4,Math.max(0,(H[i]||0)+(+arg)));save();break}
+    case 'hadj':{const i=ui.manage;if(i==null||isM(g,i))break;const o=ownerOf(g,i);if(o<0)break;const H=hz(g),was=H[i]||0,nv=Math.min(4,Math.max(0,was+(+arg)));if(nv===was)break;
+      H[i]=nv;g.events.push({nl:true,hadj:true,p:o,sq:i,hsq:i,hd:nv-was,prevPos:g.pos[o],prevTurn:g.turn,prevSkip:{...(g.skip||{})},t:Date.now()});snap(g,g.events[g.events.length-1]);save();break}
+    case 'evedit':Object.assign(ui,{evEdit:+arg,evRent:String((game().events[+arg]||{}).rent||'')});break;
+    case 'evsave':{const e=g.events[ui.evEdit];if(e){e.rent=Math.max(0,parseInt(ui.evRent)||0);save()}ui.evEdit=null;break}
+    case 'evundo':if(ui.evEdit===g.events.length-1){ui.evEdit=null;undo();return}break;
+    case 'evclose':ui.evEdit=null;break;
     case 'mortgage':if(ui.manage!=null)setMort(ui.manage,true);return;
     case 'redeem':if(ui.manage!=null)setMort(ui.manage,false);return;
     case 'spinpick':ui.spinPick=arg||null;ui.tgt=g.turn;break;
@@ -834,6 +1112,9 @@ document.addEventListener('click',ev=>{
     case 'dopend':usePend(+arg);return;
     case 'pick':ui.sheet=false;ui.picking=true;ui.mode='rec';break;
     case 'cancel':closeSheet();break;
+    case 'broke':ui.broke=arg==='1';break;
+    case 'bmanage':ui.manage=+arg;break;
+    case 'bback':ui.manage=null;break;
     case 'tab':ui.tab=arg;break;
     case 'mode':ui.mode=arg;break;
     case 'turn':g.turn=+arg;if(g.skip)delete g.skip[+arg];closeSheet();save();break;
@@ -845,7 +1126,8 @@ document.addEventListener('click',ev=>{
     case 'copybk':copyBackup();return;
     case 'imptxt':{const t=document.getElementById('imptxt').value.trim();if(t)importText(t);return}
     case 'scope':ui.scope=arg;break;
-        case 'newgame':closeSheet();ui.summary=true;break;
+    case 'stv':ui.stv=arg;break;
+    case 'stmode':S.stMode=arg;save();break;        case 'newgame':closeSheet();ui.summary=true;break;
     case 'confirmnew':if(game().events.length)S.games.push(newGame());else S.games[S.cur]=newGame();S.cur=S.games.length-1;closeSheet();save();break;
     case 'lmove':{const i=+arg,li=laneIdx(),k=li.indexOf(i),j=li[k+(+arg2)];if(k<0||j==null)break;
       [S.board[i],S.board[j]]=[S.board[j],S.board[i]];
@@ -869,7 +1151,7 @@ document.addEventListener('click',ev=>{
   }
   render();
 });
-document.addEventListener('input',ev=>{if(ev.target.id==='rent')ui.rent=ev.target.value});
+document.addEventListener('input',ev=>{if(ev.target.id==='rent')ui.rent=ev.target.value;if(ev.target.id==='evrent')ui.evRent=ev.target.value});
 document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.id==='impfile'&&t.files&&t.files[0]){const r=new FileReader();r.onload=()=>{importText(String(r.result));t.value=''};r.readAsText(t.files[0]);return}
@@ -889,7 +1171,9 @@ document.addEventListener('change',ev=>{
     const sm=t.closest('details');if(sm){const tmp=document.createElement('div');tmp.innerHTML=boardRow(B,i);const ns=tmp.querySelector('summary');if(ns)sm.querySelector('summary').innerHTML=ns.innerHTML}
   }
 });
-document.addEventListener('toggle',ev=>{const d=ev.target;if(d.dataset&&d.dataset.row!==undefined){const i=+d.dataset.row;d.open?ui.open.add(i):ui.open.delete(i)}},true);
+document.addEventListener('toggle',ev=>{const d=ev.target;
+  if(d.dataset&&d.dataset.asec!==undefined){ui.aopen=ui.aopen||new Set();const k=d.dataset.asec;if(d.open===ui.aopen.has(k))return;d.open?ui.aopen.add(k):ui.aopen.delete(k);if(k==='chart'||k==='dice')setTimeout(render,0);return}
+  if(d.dataset&&d.dataset.row!==undefined){const i=+d.dataset.row;d.open?ui.open.add(i):ui.open.delete(i)}},true);
 let lastTouch=0,tsx=0,tsy=0,tmulti=false;
 document.addEventListener('touchstart',ev=>{const t=ev.touches[0];tmulti=ev.touches.length>1;if(t){tsx=t.clientX;tsy=t.clientY}},{passive:true});
 document.addEventListener('touchend',ev=>{
