@@ -285,7 +285,7 @@ function switchVer(k){
   const v=S.versions[k]||{board:VERSIONS[k].board().map(x=>JSON.parse(JSON.stringify(x))),stationRent:[...VERSIONS[k].stationRent],lane:VERSIONS[k].lane?{...VERSIONS[k].lane}:null,games:[newGame()],cur:0};
   delete S.versions[k];
   Object.assign(S,{ver:k,board:v.board,stationRent:v.stationRent,lane:v.lane===undefined?(VERSIONS[k].lane?{...VERSIONS[k].lane}:null):v.lane,games:v.games,cur:v.cur});
-  ui.open=new Set();migrate();closeSheet();save();render();
+  ui.open=new Set();ui.statId=null;migrate();closeSheet();save();render();
 }
 const rrow=i=>{const B=S.board[i];return B&&B.type==='prop'&&Array.isArray(B.rent)?{r:B.rent,b:B.build,m:B.mort}:null};
 function stationCount(g,o){return S.board.reduce((a,x,i)=>a+(x.type==='special'&&ownerOf(g,i)===o&&!isM(g,i)?1:0),0)}
@@ -309,6 +309,24 @@ let chart=null;
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const game=()=>S.games[S.cur];
+const sg=()=>S.games.find(x=>x.id===ui.statId)||game();
+function statEvents(){return ui.scope==='all'?S.games.flatMap(g=>g.events):sg().events}
+const gLabel=g=>{const i=S.games.indexOf(g),d=new Date(g.started);return `第 ${i+1} 局 · ${d.getMonth()+1}/${d.getDate()}${i===S.cur?'（目前）':''}`};
+function gamePicker(){
+  const cur=sg();
+  return `<div class="row" style="margin-bottom:10px;gap:6px"><span class="muted" style="font-weight:700">看哪一局</span>
+    <select id="sgsel" style="flex:1;min-width:0;font-family:inherit;font-size:15px;padding:8px;border:1.5px solid var(--ink);border-radius:10px;background:#fff">
+    ${S.games.map((g,i)=>({g,i})).reverse().map(({g})=>`<option value="${g.id}" ${g===cur?'selected':''}>${gLabel(g)} · ${g.events.filter(e=>!e.nl).length} 步</option>`).join('')}</select></div>`;
+}
+function gamesTable(){
+  const list=S.games.map((g,i)=>({g,i,s:stats(g.events).s})).filter(x=>x.g.events.some(e=>!e.nl));
+  if(!list.length)return '<div class="muted">還沒有記錄過任何一局。</div>';
+  return `<div class="edwrap" style="max-height:none;padding:0 6px"><table class="ed"><tr style="color:var(--muted);font-size:12px"><td>局</td><td style="text-align:right">步數</td>${[0,1].map(p=>`<td style="text-align:right;color:${pc(p)}">${esc(P(p).name.slice(0,3))}踩</td>`).join('')}<td style="text-align:right">比較衰</td></tr>`+
+    list.reverse().map(({g,i,s})=>{const d=new Date(g.started),w=s[0].opp>s[1].opp?0:s[1].opp>s[0].opp?1:-1;
+      return `<tr data-act="sgame:${g.id}" style="cursor:pointer;${g===sg()&&ui.scope!=='all'?'background:#fff3d6;font-weight:800':''}"><td>第 ${i+1} 局 <span class="muted">${d.getMonth()+1}/${d.getDate()}</span></td><td style="text-align:right">${s[0].n+s[1].n}</td>
+        ${[0,1].map(p=>`<td style="text-align:right">${s[p].opp}</td>`).join('')}<td style="text-align:right">${w<0?'平手':`<span class="tag" style="background:${pc(w)}">${esc(P(w).name.slice(0,3))}</span>`}</td></tr>`}).join('')+`</table></div>
+    <div class="muted" style="margin-top:6px">點一列就會切到那一局的統計。</div>`;
+}
 const N=()=>S.board.length;
 const ownerOf=(g,i)=>{const o=g.owners[i];return o===undefined||o===null?-1:o};
 const P=i=>S.players[i];
@@ -598,7 +616,7 @@ function income(g){
 const snap=(g,e)=>{e.val=[0,1].map(p=>assets(g,p).inv)};
 let chart2=null;
 function assetPanel(){
-  const g=game(),A=[0,1].map(p=>assets(g,p)),Lq=[0,1].map(p=>liq(g,p)),RP=[0,1].map(p=>rentPower(g,p)),inc=income(g),H=hz(g);
+  const g=sg(),A=[0,1].map(p=>assets(g,p)),Lq=[0,1].map(p=>liq(g,p)),RP=[0,1].map(p=>rentPower(g,p)),inc=income(g),H=hz(g);
   const nm=p=>esc(P(p).name),$=x=>'$'+Math.round(x).toLocaleString();
   const op=k=>ui.aopen&&ui.aopen.has(k)?'open':'';
   const sec=(k,icon,title,head,body)=>`<details class="asec" data-asec="${k}" ${op(k)}><summary><span class="at">${icon} ${title}</span><span class="ah">${head}</span></summary><div class="ab">${body}</div></details>`;
@@ -706,7 +724,7 @@ function oldAssetPanelUnused(){
 function drawAssetChart(){
   if(chart2){chart2.destroy();chart2=null}
   const c=document.getElementById('ac');if(!c||!window.Chart)return;
-  const g=game(),pts=[];g.events.forEach((e,k)=>{if(e.val)pts.push({k:k+1,v:e.val})});
+  const g=sg(),pts=[];g.events.forEach((e,k)=>{if(e.val)pts.push({k:k+1,v:e.val})});
   chart2=new Chart(c,{type:'line',data:{labels:pts.map(x=>'#'+x.k),datasets:[0,1].map(p=>({label:P(p).name,data:pts.map(x=>x.v[p]),borderColor:pc(p),backgroundColor:pc(p),pointRadius:0,borderWidth:2.5,tension:.25}))},
     options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
       plugins:{legend:{labels:{boxWidth:10,font:{size:11}}},tooltip:{callbacks:{label:x=>`${x.dataset.label}: $${x.parsed.y.toLocaleString()}`}}},
@@ -727,12 +745,12 @@ function liq(g,p){const H=hz(g);let house=0,mort=0;
     const hn=B.type==='prop'?(H[i]||0):0;house+=Math.floor((B.build||0)/2)*(hn>=4?4:hn);mort+=mortVal(i)||0});
   return{house,mort,total:house+mort}}
 function simplePanel(){
-  const g=game(),s=stats(g.events).s,A=[0,1].map(p=>assets(g,p)),RP=[0,1].map(p=>rentPower(g,p).E),r=record();
+  const g=sg(),s=stats(g.events).s,A=[0,1].map(p=>assets(g,p)),RP=[0,1].map(p=>rentPower(g,p).E),r=record();
   const nm=p=>esc(P(p).name);
   let v;
   if(!(s[0].n+s[1].n))v='這局還沒開始記錄，先去擲骰子吧！';
-  else if(s[0].opp===s[1].opp)v=`目前兩個人踩到對方的地一樣多（${s[0].opp} 次）。`;
-  else{const w=s[0].opp>s[1].opp?0:1;v=`目前比較衰的是 <b style="color:${pc(w)}">${nm(w)}</b>，多踩了 ${Math.abs(s[0].opp-s[1].opp)} 次對方的地。`}
+  else if(s[0].opp===s[1].opp)v=`${g===game()?'目前':'這局'}兩個人踩到對方的地一樣多（${s[0].opp} 次）。`;
+  else{const w=s[0].opp>s[1].opp?0:1;v=`${g===game()?'目前':'這局'}比較衰的是 <b style="color:${pc(w)}">${nm(w)}</b>，多踩了 ${Math.abs(s[0].opp-s[1].opp)} 次對方的地。`}
   const rows=[
     ['踩到對方的地',p=>s[p].opp,x=>x+' 次',true],
     ['付給對方的過路費',p=>s[p].rent,x=>'$'+x.toLocaleString(),true],
@@ -747,12 +765,13 @@ function simplePanel(){
       return `<tr><td>${l}</td>${[0,1].map(p=>`<td class="${win===p?'win':''}" style="${win===p?`color:${pc(p)}`:''}">${fmt(f(p),p)}${win===p?' 👑':''}</td>`).join('')}</tr>`}).join('')+`</table>
     <div class="muted" style="margin-top:6px">👑 表示這一項比較好：踩得少、付得少、地多、房子多、價值高、收得多。「全部變現可拿」＝房子全部用建價一半賣掉＋地全部抵押，能拿到的錢（不含手上現金）。</div>
     <div class="luck" style="margin-top:10px">🏆 全部 ${S.games.filter(g=>g.events.some(e=>!e.nl)).length} 局戰績：${nm(0)} 比較衰 <b>${r[0]}</b> 局 · ${nm(1)} 比較衰 <b>${r[1]}</b> 局${r[2]?` · 平手 ${r[2]} 局`:''}</div>
+    ${asec('games','📅','每一局一覽',`${S.games.filter(x=>x.events.some(e=>!e.nl)).length} 局`,gamesTable())}
     <button class="sb" data-act="stmode:detail" style="margin-top:12px">看詳細統計 →</button>`;
   return h;
 }
 function statsPanel(){
   const mode=S.stMode==='detail'?'detail':'simple';
-  let top=`<div class="seg" style="margin-bottom:12px"><button data-act="stmode:simple" class="${mode==='simple'?'on':''}">簡單</button><button data-act="stmode:detail" class="${mode==='detail'?'on':''}">詳細</button></div>`;
+  let top=`<div class="seg" style="margin-bottom:12px"><button data-act="stmode:simple" class="${mode==='simple'?'on':''}">簡單</button><button data-act="stmode:detail" class="${mode==='detail'?'on':''}">詳細</button></div>`+(S.games.length>1?gamePicker():'');
   if(mode==='simple')return top+simplePanel();
   top+=`<div class="seg" style="margin:0 0 12px 8px"><button data-act="stv:land" class="${ui.stv!=='asset'?'on':''}">踩地統計</button><button data-act="stv:asset" class="${ui.stv==='asset'?'on':''}">資產分析</button></div>`;
   return top+(ui.stv==='asset'?assetPanel():landPanel());
@@ -764,8 +783,8 @@ function oldStatsPanelUnused(){
 function asec(k,icon,title,head,body){const op=ui.aopen&&ui.aopen.has(k)?'open':'';
   return `<details class="asec" data-asec="${k}" ${op}><summary><span class="at">${icon} ${title}</span><span class="ah">${head}</span></summary><div class="ab">${body}</div></details>`}
 function landPanel(){
-  const ev=scopeEvents(),{s,sq}=stats(ev),nm=p=>esc(P(p).name),two=f=>[0,1].map(p=>`<b style="color:${pc(p)}">${f(p)}</b>`).join(' · ');
-  let h=`<div class="seg" style="margin-bottom:12px"><button data-act="scope:game" class="${ui.scope==='game'?'on':''}">這一局</button><button data-act="scope:all" class="${ui.scope==='all'?'on':''}">全部 ${S.games.length} 局</button></div>`;
+  const ev=statEvents(),{s,sq}=stats(ev),nm=p=>esc(P(p).name),two=f=>[0,1].map(p=>`<b style="color:${pc(p)}">${f(p)}</b>`).join(' · ');
+  let h=`<div class="seg" style="margin-bottom:12px"><button data-act="scope:game" class="${ui.scope==='game'?'on':''}">第 ${S.games.indexOf(sg())+1} 局</button><button data-act="scope:all" class="${ui.scope==='all'?'on':''}">全部 ${S.games.length} 局</button></div>`;
   if(!ev.some(e=>!e.nl))return h+`<div class="muted">還沒有資料，先去記錄幾步吧。</div>`;
   const pct=(a,b)=>b?Math.round(a/b*100):0;
   const tot=s[0].n+s[1].n,played=S.games.filter(g=>g.events.some(e=>!e.nl)).length;
@@ -777,6 +796,7 @@ function landPanel(){
   h+=`<div class="muted" style="margin:10px 0 4px">👇 點下面的標題可以展開看細節</div>`;
 
   if(ui.scope==='all'){const r=record();
+    h+=asec('games','📅','每一局一覽',`${S.games.filter(x=>x.events.some(e=>!e.nl)).length} 局`,gamesTable());
     h+=asec('rec','🏆','戰績（誰比較衰）',two(p=>r[p]+' 局'),
       `<div class="sumgrid">${[0,1].map(p=>`<div class="hlc" style="background:${pc(p)}"><div class="k">${nm(p)} 比較衰</div><div class="v">${r[p]}<span style="font-size:16px"> 局</span></div></div>`).join('')}</div>${r[2]?`<div class="muted">平手 ${r[2]} 局</div>`:''}<div class="muted">每一局看誰踩到對方的地比較多次。</div>`)}
 
@@ -795,11 +815,11 @@ function landPanel(){
   const net=s[0].rent-s[1].rent;
   h+=asec('pay','💸','互相付的過路費',net===0?'打平':`<b style="color:${pc(net>0?0:1)}">${nm(net>0?0:1)}</b> 多付 $${Math.abs(net).toLocaleString()}`,
     `<div class="luck">${nm(0)} 付給 ${nm(1)}：<b>$${s[0].rent.toLocaleString()}</b><br>${nm(1)} 付給 ${nm(0)}：<b>$${s[1].rent.toLocaleString()}</b></div>`+
-    (ui.scope==='game'?(()=>{const g=game(),cnt=[0,1].map(p=>Object.values(g.owners).filter(o=>o===p).length);return `<div class="luck">目前地產：${nm(0)} <b>${cnt[0]}</b> 塊 · ${nm(1)} <b>${cnt[1]}</b> 塊</div>`})():''));
+    (ui.scope==='game'?(()=>{const g=sg(),cnt=[0,1].map(p=>Object.values(g.owners).filter(o=>o===p).length);return `<div class="luck">目前地產：${nm(0)} <b>${cnt[0]}</b> 塊 · ${nm(1)} <b>${cnt[1]}</b> 塊</div>`})():''));
 
   const hot=sq.map((c,i)=>({c,i})).filter(x=>x.c).sort((a,b)=>b.c-a.c).slice(0,5);
   h+=asec('hot','📍','最常停的格子',hot.length?`${esc(S.board[hot[0].i].name)} ${hot[0].c} 次`:'—',
-    hot.map(x=>{const o=ownerOf(game(),x.i);return `<div class="hot"><span>${esc(S.board[x.i].name)} ${o>=0&&ui.scope==='game'?`<span class="tag" style="background:${pc(o)}">${nm(o)}</span>`:''}</span><b>${x.c} 次</b></div>`}).join('')+`<div class="muted" style="margin-top:6px">想看整張棋盤的熱度，切到上面的「熱度圖」。</div>`);
+    hot.map(x=>{const o=ownerOf(sg(),x.i);return `<div class="hot"><span>${esc(S.board[x.i].name)} ${o>=0&&ui.scope==='game'?`<span class="tag" style="background:${pc(o)}">${nm(o)}</span>`:''}</span><b>${x.c} 次</b></div>`}).join('')+`<div class="muted" style="margin-top:6px">想看整張棋盤的熱度，切到上面的「熱度圖」。</div>`);
 
   const dn=s[0].dn+s[1].dn,op=ui.aopen&&ui.aopen.has('dice');
   h+=asec('dice','🎲','骰子點數分布',dn?`${dn} 次`:'還沒有資料',
@@ -852,7 +872,7 @@ function oldLandPanelUnused(){
 function drawChart(){
   if(chart){chart.destroy();chart=null}
   const c=document.getElementById('dc');if(!c||!window.Chart)return;
-  const {s}=stats(scopeEvents());const labels=[];for(let d=2;d<=12;d++)labels.push(d);
+  const {s}=stats(statEvents());const labels=[];for(let d=2;d<=12;d++)labels.push(d);
   const pctd=p=>labels.map(d=>s[p].dn?+(s[p].dice[d]/s[p].dn*100).toFixed(1):0);
   chart=new Chart(c,{data:{labels,datasets:[
     {type:'line',label:'理論機率',data:labels.map(d=>+(DP[d]*100).toFixed(1)),borderColor:'#1d2a44',borderDash:[5,4],pointRadius:2,borderWidth:2,tension:.3},
@@ -866,7 +886,7 @@ function histPanel(){
   let h=`<h3>每一局</h3>`;
   S.games.forEach((g,i)=>{const d=new Date(g.started);
     h+=`<div class="game ${i===S.cur?'cur':''}"><span class="tx">第 ${i+1} 局 · ${d.getMonth()+1}/${d.getDate()} · ${g.events.length} 步${i===S.cur?' （目前）':''}</span>
-    ${i!==S.cur?`<button class="ghost" data-act="switch:${i}">切換</button>`:''}${S.games.length>1?`<button class="ghost warn" data-act="delgame:${i}">刪除</button>`:''}</div>`;});
+    <button class="ghost" data-act="sgame:${g.id}:t">📊 統計</button>${i!==S.cur?`<button class="ghost" data-act="switch:${i}">切換</button>`:''}${S.games.length>1?`<button class="ghost warn" data-act="delgame:${i}">刪除</button>`:''}</div>`;});
   h+=`<div class="row" style="margin-top:10px"><button class="ghost" data-act="newgame">＋ 開新的一局</button></div>`;
   const ev=game().events;
   h+=`<h3>這局的每一步</h3>`+(ev.length?evRows(ev.slice().reverse(),ev.length):'<div class="muted">還沒有記錄。</div>');
@@ -1127,8 +1147,9 @@ document.addEventListener('click',ev=>{
     case 'imptxt':{const t=document.getElementById('imptxt').value.trim();if(t)importText(t);return}
     case 'scope':ui.scope=arg;break;
     case 'stv':ui.stv=arg;break;
-    case 'stmode':S.stMode=arg;save();break;        case 'newgame':closeSheet();ui.summary=true;break;
-    case 'confirmnew':if(game().events.length)S.games.push(newGame());else S.games[S.cur]=newGame();S.cur=S.games.length-1;closeSheet();save();break;
+    case 'stmode':S.stMode=arg;save();break;
+    case 'sgame':ui.statId=+arg;ui.scope='game';if(arg2)ui.tab='stats';break;        case 'newgame':closeSheet();ui.summary=true;break;
+    case 'confirmnew':ui.statId=null;if(game().events.length)S.games.push(newGame());else S.games[S.cur]=newGame();S.cur=S.games.length-1;closeSheet();save();break;
     case 'lmove':{const i=+arg,li=laneIdx(),k=li.indexOf(i),j=li[k+(+arg2)];if(k<0||j==null)break;
       [S.board[i],S.board[j]]=[S.board[j],S.board[i]];
       const sw=o=>{if(!o)return;const a=o[i],b=o[j];if(b===undefined)delete o[i];else o[i]=b;if(a===undefined)delete o[j];else o[j]=a};
@@ -1138,7 +1159,7 @@ document.addEventListener('click',ev=>{
     case 'wake':setWake(!ui.wake);return;
     case 'ver':if(arg!==S.ver&&confirm(`切換到《${VERSIONS[arg].name}》？\n現在這個版本的記錄會留著，之後切回來就看得到。`))switchVer(arg);return;
     case 'sell':if(ui.manage!=null)sellLand(ui.manage);return;
-    case 'switch':S.cur=+arg;ui.sel=null;save();break;
+    case 'switch':S.cur=+arg;ui.sel=null;ui.statId=null;save();break;
     case 'delgame':if(!confirm(`刪除第 ${+arg+1} 局的所有記錄？`))return;S.games.splice(+arg,1);if(S.cur>=S.games.length)S.cur=S.games.length-1;else if(+arg<S.cur)S.cur--;save();break;
     case 'addsq':resize(2);return;
     case 'delsq':resize(-2);return;
@@ -1155,6 +1176,7 @@ document.addEventListener('input',ev=>{if(ev.target.id==='rent')ui.rent=ev.targe
 document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.id==='impfile'&&t.files&&t.files[0]){const r=new FileReader();r.onload=()=>{importText(String(r.result));t.value=''};r.readAsText(t.files[0]);return}
+  if(t.id==='sgsel'){ui.statId=+t.value;ui.scope='game';render();return}
   if(t.dataset.pname!==undefined){S.players[+t.dataset.pname].name=t.value.trim()||'玩家';t.value=S.players[+t.dataset.pname].name;save();renderModes();renderBoard()}
   else if(t.dataset.sr!==undefined){const v=Math.max(0,parseInt(t.value)||0);S.stationRent[+t.dataset.sr]=v;t.value=v;save()}
   else if(t.dataset.bf!==undefined){
