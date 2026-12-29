@@ -482,7 +482,7 @@ function sheetHTML(){
     }
   }else switch(B.type){
     case 'chance':case 'fate':st=`抽一張${TYPES[B.type]}卡，卡片跟房子有關嗎？`;
-      body=btn('commit:skip','跟房子無關（做完了）','pri')+(VER().cardAgain?btn('commit:again','🎲 再擲一次'):'')+`<div class="spin4" style="margin-top:8px">${btn('spinpick:hp','蓋一棟房子')}${btn('spinpick:hm','拆一棟房子')}</div>`
+      body=btn('commit:skip','跟房子無關（做完了）','pri')+btn('commit:again','🎲 再擲一次')+`<div class="spin4" style="margin-top:8px">${btn('spinpick:hp','蓋一棟房子')}${btn('spinpick:hm','拆一棟房子')}</div>`
         +`<div class="muted" style="margin-top:8px">跟錢有關的卡不用記。卡片叫你移到別格的話，按下面的「改格子」再點新的位置。</div>`;break;
     case 'again':st='立即再玩一次';body=btn('commit:skip',`好，${nm}再擲一次`,'pri');break;
     case 'pause':st='下回合暫停一次';body=btn('commit:skip',`好，${nm}下回合暫停`,'pri');break;
