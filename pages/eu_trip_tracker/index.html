@@ -96,6 +96,61 @@ table.simple td.win{font-weight:900}
 .cell .hs{font-size:clamp(8px,.95vw,11px);color:#2e8b3e;font-weight:800;line-height:1;letter-spacing:-1px}
 .cell .hs.hotel{color:#fff;background:#c8372d;border-radius:3px;padding:1px 3px;letter-spacing:0}
 .houserow{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
+.deed{position:relative;border:2px solid var(--ink);border-radius:12px;background:#fff;padding:0 12px 14px;overflow:hidden;text-align:center;margin:4px 0 8px}
+.deed .dband{height:12px;margin:0 -12px 10px}
+.deed .dname{font-family:var(--serif);font-size:22px;font-weight:800}
+.deed .dsub{font-size:13px;color:var(--muted);margin-top:2px}
+.deed.mgd{background:repeating-linear-gradient(135deg,#efe7d6 0 6px,#e6dcc7 6px 12px)}
+.deed.mgd .dname,.deed.mgd .dsub{opacity:.5}
+.dstamp{position:absolute;top:55%;left:50%;transform:translate(-50%,-50%) rotate(-14deg);border:3px solid var(--stamp);color:var(--stamp);font-weight:900;font-size:26px;padding:2px 14px;border-radius:6px;letter-spacing:.25em;background:rgba(255,250,240,.85);pointer-events:none}
+.dstamp.slam{animation:slam .45s cubic-bezier(.3,1.5,.5,1)}
+@keyframes slam{0%{transform:translate(-50%,-50%) rotate(-30deg) scale(2.8);opacity:0}55%{opacity:1}}
+.dstamp.off{animation:unslam .75s ease-in forwards}
+@keyframes unslam{to{transform:translate(-50%,-180%) rotate(12deg) scale(.6);opacity:0}}
+.cell .mgs.slam{animation:slamc .45s cubic-bezier(.3,1.5,.5,1)}
+@keyframes slamc{0%{transform:translate(-50%,-50%) rotate(-30deg) scale(3);opacity:0}55%{opacity:1}}
+.bust{margin-top:12px;padding:14px 12px;border-radius:12px;background:#2a1a1a;color:#fff;text-align:center}
+.bust.shake{animation:bshake .5s}
+.bust-t{font-size:26px;font-weight:900;letter-spacing:.1em}
+.bust-m{font-size:15px;margin-top:6px;line-height:1.6}
+.bust-m b{color:#ff9b8a;font-size:18px}
+.bust-s{font-size:12px;opacity:.75;margin-top:8px}
+@keyframes bshake{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.bpanel{margin:12px 0 6px;padding:14px;border:2px solid var(--stamp);border-radius:14px;background:#fff3ee}
+.bhead{text-align:center}
+.bbig{font-size:30px;font-weight:900;line-height:1.15;margin-top:2px}
+.bbar{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:10px 0 6px;background:repeating-linear-gradient(45deg,#f1d6cf 0 6px,#f8e6e1 6px 12px);border:1.5px solid var(--stamp)}
+.bbar span{display:block;height:100%;transition:width .5s}
+.blegend{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 12px;font-size:12px;font-weight:700}
+.blegend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.bcash{display:flex;align-items:center;gap:8px;margin-top:12px;background:#fff;border:1.5px solid var(--ink);border-radius:12px;padding:6px 6px 6px 12px}
+.bcash span{font-weight:800;font-size:14px;flex:none}
+.bcash input{flex:1;min-width:0;border:none;font-size:22px;font-weight:800;text-align:right;background:none;font-family:inherit;outline:none}
+.bcash button{flex:none;border:none;background:var(--ink);color:#fff;font-weight:800;border-radius:9px;padding:10px 16px;font-size:15px;font-family:inherit}
+.bstatus{margin-top:10px;text-align:center;font-weight:900;font-size:17px;padding:8px;border-radius:10px;background:#fff}
+.bstatus.good{color:var(--teal)}.bstatus.bad{color:var(--stamp)}
+.bcard{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;font-family:inherit;color:var(--ink)}
+.bcard.hit{border:2.5px solid var(--teal);background:#eef8f5}
+.bcard.extra{opacity:.45}
+.bnum{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:15px}
+.bcard.hit .bnum{background:var(--teal)}
+.bmid{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.bname{font-size:16px}
+.bchips{display:flex;flex-wrap:wrap;gap:4px}
+.bchip{font-size:12px;font-weight:700;background:#f3ecdc;border-radius:999px;padding:2px 8px}
+.bloss{font-size:11px;color:var(--muted)}
+.bget{flex:none;text-align:right;font-size:19px;font-weight:900;color:var(--teal);display:flex;flex-direction:column;align-items:flex-end}
+.bok{font-size:12px;background:var(--teal);color:#fff;border-radius:999px;padding:1px 8px;margin-top:3px}
+.houserow button:disabled{opacity:.35}
+.hvis{position:relative;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;justify-content:center;min-height:62px;padding:10px;background:#f3ecdc;border-radius:12px;overflow:visible}
+.hic{font-size:34px;line-height:1;display:inline-block}
+.hic.hotel{font-size:46px}
+.hic.pop{animation:hpop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes hpop{from{transform:scale(0) translateY(12px);opacity:0}}
+.hic.fly{position:absolute;right:18px;bottom:10px;animation:hfly .8s ease-in forwards;pointer-events:none}
+@keyframes hfly{0%{transform:none;opacity:1}100%{transform:translateY(-34px) scale(.5) rotate(-12deg);opacity:0}}
+.mfloat{position:absolute;right:10px;top:-6px;font-weight:900;font-size:18px;color:var(--teal);animation:mfl 1.3s ease-out forwards;pointer-events:none}
+@keyframes mfl{0%{opacity:0;transform:translateY(12px)}20%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
 .houserow button{border:1.5px solid var(--ink);background:#fff;border-radius:8px;width:38px;height:34px;font-size:18px;font-weight:800}
 .cell .hc{position:absolute;top:8px;right:3px;font-size:10px;font-weight:800;color:var(--ink)}
 .center{grid-column:2 / var(--ce);grid-row:2 / var(--re);background:var(--paper);border-radius:4px;display:flex;flex-direction:column;
@@ -389,7 +444,7 @@ function renderBoard(){
     h+=`<div class="cell ${buy?'buyable':'special'} ${B.lane?'lane':''} ${buy&&o<0?'free':''} ${isM(g,i)?'mgd':''} ${ui.sel===i||ui.manage===i?'sel':''} ${ui.anim&&ui.anim.at===i?'step':''}" data-sq="${i}"
       style="grid-row:${r};grid-column:${c};${o>=0?`--own:${pc(o)};`:''}${bg}">
       <span class="band"></span>${!buy||B.type!=='prop'?`<span class="ic">${B.type==='start'&&!B.lane?(()=>{const q=gpos((i+1)%n);return q.c<c?'⬅':q.c>c?'➡':q.r<r?'⬆':'⬇'})():(S.lane&&i===S.lane.from?'🚄':icon(B.type))}</span>`:''}
-      <span class="nm">${esc(B.name)}</span>${B.price&&o<0?`<span class="pr">${B.price}</span>`:''}${B.type==='prop'&&o>=0?HOUSE(hz(g)[i]||0):''}${isM(g,i)?'<span class="mgs">抵押</span>':''}
+      <span class="nm">${esc(B.name)}</span>${B.price&&o<0?`<span class="pr">${B.price}</span>`:''}${B.type==='prop'&&o>=0?HOUSE(hz(g)[i]||0):''}${isM(g,i)?`<span class="mgs ${ui.manim&&ui.manim.sq===i&&ui.manim.on?'slam':''}">抵押</span>`:''}
       ${ui.mode==='heat'&&sq[i]?`<span class="hc">${sq[i]}</span>`:''}
       <span class="tok">${toks}</span></div>`;
   });
@@ -455,16 +510,34 @@ function recPanel(){
 }
 function brokeList(g,p,owe){
   const H=hz(g),nm=esc(P(p).name);
-  const L=liqOrder(g,p);
-  let can=0,hs=0,k=0;
-  const rows=L.map(({B,i,hn,m,half,mv,loss})=>{let what,cls='';
-    if(m){what='已經抵押了';cls='muted'}
-    else if(hn>0){const n=hn>=4?4:hn,tot=half*n;hs+=tot;what=`${hn>=4?'有旅館':`有 ${hn} 棟房子`}，要先賣房子：每棟賣 $${half.toLocaleString()}（建價一半），全賣拿 $${tot.toLocaleString()} · 會少收 $${loss.toLocaleString()}`}
-    else{what=`抵押拿 $${mv.toLocaleString()} · 會少收 $${loss.toLocaleString()}`;can+=mv}
-    return `<button class="sb" data-act="bmanage:${i}" style="text-align:left;${m?'opacity:.55':''}"><b>${m?'':`${++k}. `}${B.type!=='prop'?icon(B.type)+' ':''}${esc(B.name)}</b><div style="font-size:13px;font-weight:600;margin-top:2px" class="${cls}">${what}</div></button>`}).join('');
-  return `<div style="margin:12px 0 6px;padding:10px 12px;border:2px solid var(--stamp);border-radius:12px;background:#fff3ee;line-height:1.5"><b>😣 ${nm} 籌錢中</b>${owe!=null?` · 要付 $${owe.toLocaleString()}`:''}<br>
-    <span style="font-size:13px">沒房子的地全部抵押，最多可以拿 <b>$${can.toLocaleString()}</b>${hs?`；房子全部賣掉（建價一半）可以拿 <b>$${hs.toLocaleString()}</b>`:''}。<b>照 1、2、3 的順序處理最划算</b>（少收的過路費最少）。點一塊地就能賣房子或抵押，做完會回到這裡。</span></div>`
-    +(L.length?rows:`<div class="muted" style="margin:8px 0">${nm} 現在沒有任何地產可以抵押。</div>`)
+  const L=liqOrder(g,p),T=liq(g,p),$=x=>(x<0?'−$':'$')+Math.abs(Math.round(x)).toLocaleString();
+  const owed=Math.max(0,parseInt(ui.rent)||owe||0),cash=Math.max(0,parseInt(ui.bcash)||0),raised=ui.braised||0,need=Math.max(0,owed-cash-raised);
+  let k=0,cum=0,hitAt=-1;
+  const act=L.filter(x=>!x.m),done=L.filter(x=>x.m);
+  const rows=act.map(x=>{const {B,i,hn,hv,mv,get,loss}=x;k++;const before=cum;cum+=get;const enough=need&&before<need&&cum>=need;if(enough)hitAt=k;const extra=need&&before>=need;
+    return `<button class="bcard ${enough?'hit':''} ${extra?'extra':''}" data-act="bmanage:${i}">
+      <span class="bnum">${k}</span>
+      <span class="bmid"><b class="bname">${B.type!=='prop'?icon(B.type)+' ':''}${esc(B.name)}</b>
+        <span class="bchips">${hn?`<span class="bchip">${hn>=4?'🏨':'🏠×'+hn} 賣 +${$(hv)}</span>`:''}<span class="bchip">📜 抵押 +${$(mv)}</span></span>
+        <span class="bloss">少收 ${$(loss)}</span></span>
+      <span class="bget">+${$(get)}${enough?'<span class="bok">✓ 夠了</span>':''}</span></button>`}).join('');
+  const short=need?need-T.total:0;
+  const tot=Math.max(owed,1),wc=Math.min(cash,owed)/tot*100,wr=Math.max(0,Math.min(raised,owed-Math.min(cash,owed)))/tot*100;
+  const status=!owed?'':!need?(raised?'✅ 籌夠了！回去按「付過路費」':'✅ 現金就夠了，不用賣'):short>0?(ui.bcash===''||ui.bcash==null?`⚠ 全部賣光也還差 ${$(short)}，先輸入手上現金看看`:''):hitAt>0?`👉 做 ${hitAt===1?'第 1 塊':`第 1～${hitAt} 塊`}就夠`:'';
+  const cashIn=!(ui.bcash===''||ui.bcash==null),broke=owed&&need>0&&short>0&&cashIn;
+  const bustShake=broke&&!ui.bustShown;ui.bustShown=!!broke;
+  const bust=broke?`<div class="bust ${bustShake?'shake':''}"><div class="bust-t">💀 可能破產了</div>
+    <div class="bust-m">${act.length?`現金 ${$(cash)}${raised?` ＋ 已籌 ${$(raised)}`:''} ＋ 全部賣光 ${$(T.total)}<br>＝ ${$(cash+raised+T.total)}，還差 <b>${$(short)}</b>`:`已經沒有地可以賣或抵押了，還差 <b>${$(need)}</b>`}</div>
+    <div class="bust-s">如果你們的規則可以跟對方借錢或交易，可以先試試；不行的話這局就結束了。</div></div>`:'';
+  return `<div class="bpanel">
+    ${owed?`<div class="bhead"><span class="muted">要付 ${$(owed)}</span><div class="bbig" style="color:${need?'var(--stamp)':'var(--teal)'}">${need?`還差 ${$(need)}`:'✅ 夠了'}</div></div>
+    <div class="bbar"><span style="width:${wc}%;background:#9a8f7a"></span><span style="width:${wr}%;background:var(--teal)"></span></div>
+    <div class="blegend"><span><i style="background:#9a8f7a"></i>現金 ${$(cash)}</span>${raised?`<span><i style="background:var(--teal)"></i>已籌 ${$(raised)}</span>`:''}<span><i style="background:#f1d6cf;border:1px solid var(--stamp)"></i>還差 ${$(need)}</span></div>`:''}
+    <div class="bcash"><span>💵 手上現金</span><input id="bcash" type="number" inputmode="numeric" placeholder="0" value="${esc(ui.bcash||'')}"><button data-act="bcalc">算</button></div>
+    ${bust}${status?`<div class="bstatus ${short>0?'bad':!need?'good':''}">${status}</div>`:''}
+    <div class="muted" style="font-size:12px;text-align:center;margin-top:4px">全部賣光最多可籌 ${$(T.total)}</div></div>`
+    +(act.length?`<div class="muted" style="margin:8px 2px 2px;font-size:12px">由上往下做最划算 · 點一塊去處理</div>`+rows:`<div class="muted" style="margin:8px 0">${nm} 沒有可以抵押的地了。</div>`)
+    +(done.length?`<div class="muted" style="margin:10px 2px 4px;font-size:12px">📜 已抵押：${done.map(x=>esc(x.B.name)).join('、')}</div>`:'')
     +`<button class="ghost" data-act="broke:0" style="margin-top:6px">收起來</button>`;
 }
 function evEditHTML(){
@@ -490,11 +563,36 @@ function sheetHTML(){
         <button class="pbtn ${ow<0?'on':''}" style="--pc:#9a8f7a;padding:10px" data-act="setown:-1">沒人</button>
         ${[0,1].map(k=>`<button class="pbtn ${ow===k?'on':''}" style="--pc:${pc(k)};padding:10px" data-act="setown:${k}">${esc(P(k).name)}</button>`).join('')}</div>`;
     if(ow>=0){
-      if(B.type==='prop'&&!m)h+=`<h3>房子</h3><div class="houserow" style="margin-top:0"><span class="muted" style="flex:1">賣房子回銀行時用 −（每棟拿回建價一半 $${Math.floor((S.board[i].build||0)/2).toLocaleString()}）</span><button data-act="hadj:-1">−</button><b style="width:52px;text-align:center">${hn>=4?'旅館':hn+' 棟'}</b><button data-act="hadj:1">＋</button></div>`;
+      if(B.type==='prop'&&!m){const half=Math.floor((B.build||0)/2),an=ui.hanim&&ui.hanim.sq===i?ui.hanim:null;ui.hanim=null;
+        const ses=ui.hsess&&ui.hsess.sq===i?ui.hsess.net:0;
+        let vis='';
+        if(hn>=4)vis=`<span class="hic hotel ${an&&an.d>0?'pop':''}">🏨</span>`;
+        else vis=Array.from({length:hn},(_,k)=>`<span class="hic ${an&&an.d>0&&k===hn-1?'pop':''}">🏠</span>`).join('')||(an&&an.d<0?'':'<span class="muted">沒有房子</span>');
+        if(an&&an.d<0)vis+=`<span class="hic fly ${an.from>=4?'hotel':''}">${an.from>=4?'🏨':'🏠'}</span><span class="mfloat">+$${half.toLocaleString()}</span>`;
+        h+=`<h3>房子</h3><div class="hvis">${vis}</div>
+        <div class="houserow" style="margin-top:8px"><span class="muted" style="flex:1">按 − 賣一棟回銀行（建價一半 $${half.toLocaleString()}）</span><button data-act="hadj:-1" ${hn?'':'disabled'}>−</button><b style="width:52px;text-align:center">${hn>=4?'旅館':hn+' 棟'}</b><button data-act="hadj:1" ${hn>=4?'disabled':''}>＋</button></div>
+        ${ses<0?`<div class="autorent" style="margin-top:8px"><span>這次賣了 <b style="font-size:16px">${-ses}</b> 棟${hn>=4||(ui.hsess.from>=4)?'（旅館算 4 棟）':''}<br><span class="muted">每棟 $${half.toLocaleString()} × ${-ses}</span></span><b>+$${(half*-ses).toLocaleString()}</b></div>`
+          :ses>0?`<div class="muted" style="margin-top:6px">這次加了 ${ses} 棟（建價 $${(B.build||0).toLocaleString()}/棟）</div>`:''}
+        ${hn?`<div class="muted" style="margin-top:6px">全部賣掉可以拿 $${(half*(hn>=4?4:hn)).toLocaleString()}</div>`:''}`}
       h+=`<h3>抵押</h3>`;
+      {const ma=ui.manim&&ui.manim.sq===i?ui.manim:null;ui.manim=null;
+        h+=`<div class="deed ${m?'mgd':''}"><div class="dband" style="background:${pc(ow)}"></div>
+          <div class="dname">${B.type!=='prop'?icon(B.type)+' ':''}${esc(B.name)}</div>
+          <div class="dsub">地價 $${(B.price||0).toLocaleString()} · 抵押價 $${(mortVal(i)||0).toLocaleString()}</div>
+          ${m?`<span class="dstamp ${ma&&ma.on?'slam':''}">抵押</span>`:''}${ma&&!ma.on?'<span class="dstamp off">抵押</span>':''}
+          ${ma?`<span class="mfloat" style="top:10px;color:${ma.on?'var(--teal)':'var(--stamp)'}">${ma.on?'+':'−'}$${(ma.on?(mortVal(i)||0):(B.price||0)).toLocaleString()}</span>`:''}</div>`}
       if(m)h+=sb('redeem',`用原價 $${B.price||'?'} 贖回`,'pri');
       else if(hn>0)h+=`<div class="muted">上面有房子，要先把房子賣回銀行（按 −）才能抵押。</div>`;
       else h+=sb('mortgage',`抵押給銀行${mortVal(i)?`（拿 $${mortVal(i)}）`:''}`,'red')+`<div class="muted" style="margin-top:6px">抵押中：不能收過路費、別人不能買、不能蓋房子，原地主隨時可以用原價贖回。</div>`;
+      if(ui.hsess&&ui.hsess.sq===i){const ss=ui.hsess,half=Math.floor((B.build||0)/2),net=ss.net||0,mo=ss.mort||0;
+        const hm=net<0?half*(-net):-(B.build||0)*net,tot=hm+mo;
+        const line=(l,v)=>v?`<tr><td>${l}</td><td style="text-align:right;font-weight:800;color:${v<0?'var(--stamp)':'var(--teal)'}">${v<0?'−':'+'}$${Math.abs(v).toLocaleString()}</td></tr>`:'';
+        if(hm||mo)h+=`<div style="margin-top:14px;padding:12px;border:2px solid var(--ink);border-radius:12px;background:#fff3d6">
+          <div style="font-weight:800;margin-bottom:4px">💰 這次總共</div>
+          <table style="width:100%;font-size:14px;border-collapse:collapse">
+            ${line(net<0?`賣 ${-net} 棟房子（每棟 $${half.toLocaleString()}）`:`加蓋 ${net} 棟（自己蓋要付建價；卡片送的就不用）`,hm)}
+            ${line(mo>=0?'抵押這塊地':'贖回這塊地',mo)}
+            <tr style="border-top:1.5px solid var(--ink)"><td><b>${tot>=0?'總共拿到':'總共付出'}</b></td><td style="text-align:right;font-weight:900;font-size:20px;color:${tot<0?'var(--stamp)':'var(--teal)'}">${tot<0?'−':'+'}$${Math.abs(tot).toLocaleString()}</td></tr></table></div>`}
     }
     return h+(ui.broke&&ui.sheet?`<div class="sh-foot"><span></span><button class="ghost" data-act="bback">← 回去付過路費</button></div></div></div>`:`<div class="sh-foot"><span></span><button class="ghost" data-act="cancel">關閉</button></div></div></div>`);
   }
@@ -1003,7 +1101,7 @@ async function setWake(on,auto){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ui.wake)setWake(true,true)});
 function renderHeader(){const b=document.getElementById('wakebtn');if(b){b.className='wake'+(ui.wake?' on':'');b.textContent=ui.wake?'☀ 螢幕常亮：開':'☾ 螢幕常亮：關'}}
-function closeSheet(){Object.assign(ui,{sheet:false,sel:null,dice:null,rent:'',spinPick:null,picking:false,tgt:null,pendUse:null,manage:null,moved:false,summary:false,broke:false,evEdit:null})}
+function closeSheet(){Object.assign(ui,{sheet:false,sel:null,dice:null,rent:'',spinPick:null,picking:false,tgt:null,pendUse:null,manage:null,moved:false,summary:false,broke:false,evEdit:null,bcash:'',braised:0,bustShown:false,hsess:null,hanim:null})}
 function sellLand(i){
   const g=game(),o=ownerOf(g,i);if(o<0||isM(g,i)||(hz(g)[i]||0)>0)return;
   delete g.owners[i];
@@ -1039,7 +1137,7 @@ function commit(kind,x){
   if(kind==='again')e.again=true;
   snap(g,e);
   let next=(B.type==='again'||kind==='again')?p:o;
-  if(next===o&&g.skip[o]){delete g.skip[o];next=p}
+  if(next===o&&g.skip[o]){delete g.skip[o];next=p;if(g.skip[p]){delete g.skip[p];next=o}}
   g.turn=next;
   closeSheet();save();render();
 }
@@ -1062,7 +1160,7 @@ function rollTo(d){
   const g=game(),p=g.turn,from=g.pos[p];if(inLane(from)&&d>6)return;const path=walkPath(from,d);let k=0;
   Object.assign(ui,{busy:true,dice:d,picking:false,sheet:false,anim:{p,at:from}});renderSide();
   const t=setInterval(()=>{ui.anim.at=path[k];k++;renderBoard();
-    if(k>=path.length){clearInterval(t);setTimeout(()=>{Object.assign(ui,{anim:null,busy:false,sel:path[path.length-1],sheet:true,moved:false,spinPick:null,broke:false});prefillRent();render()},280)}},110);
+    if(k>=path.length){clearInterval(t);setTimeout(()=>{Object.assign(ui,{anim:null,busy:false,sel:path[path.length-1],sheet:true,moved:false,spinPick:null,broke:false,braised:0,bcash:''});prefillRent();render()},280)}},110);
 }
 function prefillRent(){const g=game(),sq=ui.sel;ui.rent='';if(sq==null)return;
   if(ownerOf(g,sq)===1-g.turn){const r=rentFor(g,sq);if(r!=null)ui.rent=String(r)}}
@@ -1106,10 +1204,10 @@ document.addEventListener('click',ev=>{
   const cell=ev.target.closest('[data-sq]');
   if(cell){const i=+cell.dataset.sq,g=game();
     if(ui.busy)return;
-    if(ui.mode==='own'){if(!BUY.includes(S.board[i].type))return;ui.manage=i;render();return}
+    if(ui.mode==='own'){if(!BUY.includes(S.board[i].type))return;ui.manage=i;ui.hsess=null;render();return}
     if(ui.busy)return;
     if(!ui.picking)ui.dice=null;
-    Object.assign(ui,{sel:i,sheet:true,picking:false,moved:true,spinPick:null,broke:false,tab:'rec'});prefillRent();render();return}
+    Object.assign(ui,{sel:i,sheet:true,picking:false,moved:true,spinPick:null,broke:false,braised:0,bcash:'',tab:'rec'});prefillRent();render();return}
   const b=ev.target.closest('[data-act]');if(!b)return;
   if(ui.busy)return;
   const [act,arg,arg2,arg3]=b.dataset.act.split(':');const g=game();
@@ -1118,23 +1216,26 @@ document.addEventListener('click',ev=>{
     case 'setown':{const i=ui.manage;if(i==null)break;const k=+arg;
       if(k<0){delete g.owners[i];delete hz(g)[i];delete mg(g)[i]}else g.owners[i]=k;save();break}
     case 'hadj':{const i=ui.manage;if(i==null||isM(g,i))break;const o=ownerOf(g,i);if(o<0)break;const H=hz(g),was=H[i]||0,nv=Math.min(4,Math.max(0,was+(+arg)));if(nv===was)break;
-      H[i]=nv;g.events.push({nl:true,hadj:true,p:o,sq:i,hsq:i,hd:nv-was,prevPos:g.pos[o],prevTurn:g.turn,prevSkip:{...(g.skip||{})},t:Date.now()});snap(g,g.events[g.events.length-1]);save();break}
+      H[i]=nv;if(ui.broke)ui.braised=(ui.braised||0)+(nv<was?Math.floor((B0=>(B0.build||0)/2)(S.board[i]))*(was-nv):-(S.board[i].build||0)*(nv-was));
+      if(!ui.hsess||ui.hsess.sq!==i)ui.hsess={sq:i,net:0,from:was};ui.hsess.net+=nv-was;ui.hanim={sq:i,d:nv-was,from:was};
+      g.events.push({nl:true,hadj:true,p:o,sq:i,hsq:i,hd:nv-was,prevPos:g.pos[o],prevTurn:g.turn,prevSkip:{...(g.skip||{})},t:Date.now()});snap(g,g.events[g.events.length-1]);save();break}
     case 'evedit':Object.assign(ui,{evEdit:+arg,evRent:String((game().events[+arg]||{}).rent||'')});break;
     case 'evsave':{const e=g.events[ui.evEdit];if(e){e.rent=Math.max(0,parseInt(ui.evRent)||0);save()}ui.evEdit=null;break}
     case 'evundo':if(ui.evEdit===g.events.length-1){ui.evEdit=null;undo();return}break;
     case 'evclose':ui.evEdit=null;break;
-    case 'mortgage':if(ui.manage!=null)setMort(ui.manage,true);return;
-    case 'redeem':if(ui.manage!=null)setMort(ui.manage,false);return;
+    case 'mortgage':if(ui.manage!=null){const i=ui.manage;if(!ui.hsess||ui.hsess.sq!==i)ui.hsess={sq:i,net:0,from:hz(g)[i]||0};ui.hsess.mort=(ui.hsess.mort||0)+(mortVal(i)||0);if(ui.broke)ui.braised=(ui.braised||0)+(mortVal(i)||0);ui.manim={sq:i,on:true};setMort(i,true)}return;
+    case 'redeem':if(ui.manage!=null){const i=ui.manage;if(!ui.hsess||ui.hsess.sq!==i)ui.hsess={sq:i,net:0,from:hz(g)[i]||0};ui.hsess.mort=(ui.hsess.mort||0)-(S.board[i].price||0);if(ui.broke)ui.braised=(ui.braised||0)-(S.board[i].price||0);ui.manim={sq:i,on:false};setMort(i,false)}return;
     case 'spinpick':ui.spinPick=arg||null;ui.tgt=g.turn;break;
     case 'tgt':ui.tgt=+arg;break;
     case 'spinh':commit('spin',{v:arg,h:+arg2,t:arg3===undefined?g.turn:+arg3});return;
     case 'usepend':Object.assign(ui,{pendUse:+arg,sheet:false,sel:null});break;
     case 'dopend':usePend(+arg);return;
-    case 'pick':ui.sheet=false;ui.picking=true;ui.mode='rec';break;
+    case 'pick':ui.sheet=false;ui.picking=true;ui.mode='rec';ui.broke=false;ui.braised=0;ui.bcash='';break;
     case 'cancel':closeSheet();break;
     case 'broke':ui.broke=arg==='1';break;
-    case 'bmanage':ui.manage=+arg;break;
-    case 'bback':ui.manage=null;break;
+    case 'bcalc':break;
+    case 'bmanage':ui.manage=+arg;ui.hsess=null;break;
+    case 'bback':ui.manage=null;ui.hsess=null;break;
     case 'tab':ui.tab=arg;break;
     case 'mode':ui.mode=arg;break;
     case 'turn':g.turn=+arg;if(g.skip)delete g.skip[+arg];closeSheet();save();break;
@@ -1167,15 +1268,16 @@ document.addEventListener('click',ev=>{
     case 'resetboard':{if(!confirm(`把棋盤的名稱、類型、地價、過路費全部還原成《${VER().name}》預設值？\n（局數和記錄會保留）`))return;
       const nb=VER().board().map(x=>JSON.parse(JSON.stringify(x)));const n=nb.length;S.board=nb;S.stationRent=null;S.lane=VER().lane?{...VER().lane}:null;migrate();
       S.games.forEach(g=>{Object.keys(g.owners).forEach(k=>{if(+k>=n||!BUY.includes(nb[k].type))delete g.owners[k]});
-        Object.keys(hz(g)).forEach(k=>{if(+k>=n||nb[k].type!=='prop')delete g.houses[k]});Object.keys(mg(g)).forEach(k=>{if(+k>=n)delete g.mort[k]});g.pos=g.pos.map(x=>x>=n?0:x)});
+        Object.keys(hz(g)).forEach(k=>{if(+k>=n||nb[k].type!=='prop')delete g.houses[k]});Object.keys(mg(g)).forEach(k=>{if(+k>=n||!BUY.includes(nb[k].type))delete g.mort[k]});g.pos=g.pos.map(x=>x>=n?0:x)});
       closeSheet();save();break}
   }
   render();
 });
-document.addEventListener('input',ev=>{if(ev.target.id==='rent')ui.rent=ev.target.value;if(ev.target.id==='evrent')ui.evRent=ev.target.value});
+document.addEventListener('input',ev=>{if(ev.target.id==='rent')ui.rent=ev.target.value;if(ev.target.id==='evrent')ui.evRent=ev.target.value;if(ev.target.id==='bcash')ui.bcash=ev.target.value});
 document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.id==='impfile'&&t.files&&t.files[0]){const r=new FileReader();r.onload=()=>{importText(String(r.result));t.value=''};r.readAsText(t.files[0]);return}
+  if(t.id==='bcash'){ui.bcash=t.value;render();return}
   if(t.id==='sgsel'){ui.statId=+t.value;ui.scope='game';render();return}
   if(t.dataset.pname!==undefined){S.players[+t.dataset.pname].name=t.value.trim()||'玩家';t.value=S.players[+t.dataset.pname].name;save();renderModes();renderBoard()}
   else if(t.dataset.sr!==undefined){const v=Math.max(0,parseInt(t.value)||0);S.stationRent[+t.dataset.sr]=v;t.value=v;save()}
