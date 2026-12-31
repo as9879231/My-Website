@@ -130,6 +130,12 @@ table.simple td.win{font-weight:900}
 .bstatus{margin-top:10px;text-align:center;font-weight:900;font-size:17px;padding:8px;border-radius:10px;background:#fff}
 .bstatus.good{color:var(--teal)}.bstatus.bad{color:var(--stamp)}
 .bcard{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;font-family:inherit;color:var(--ink)}
+.bpart{font-size:12px;font-weight:700;color:#8a5a00;background:#fff3d6;border-radius:8px;padding:3px 8px}
+.bcard.todo{border-color:var(--teal);background:#f6fbf9}
+.bcum{display:flex;align-items:center;gap:6px;font-size:12px}
+.bcbar{flex:1;max-width:120px;height:6px;border-radius:3px;background:#e3ddd0;overflow:hidden}
+.bcbar span{display:block;height:100%;background:var(--teal)}
+.btodo{font-size:11px;border:1.5px solid var(--teal);color:var(--teal);border-radius:999px;padding:0 7px;margin-top:3px}
 .bcard.hit{border:2.5px solid var(--teal);background:#eef8f5}
 .bcard.extra{opacity:.45}
 .bnum{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:15px}
@@ -514,16 +520,20 @@ function brokeList(g,p,owe){
   const owed=Math.max(0,parseInt(ui.rent)||owe||0),cash=Math.max(0,parseInt(ui.bcash)||0),raised=ui.braised||0,need=Math.max(0,owed-cash-raised);
   let k=0,cum=0,hitAt=-1;
   const act=L.filter(x=>!x.m),done=L.filter(x=>x.m);
-  const rows=act.map(x=>{const {B,i,hn,hv,mv,get,loss}=x;k++;const before=cum;cum+=get;const enough=need&&before<need&&cum>=need;if(enough)hitAt=k;const extra=need&&before>=need;
-    return `<button class="bcard ${enough?'hit':''} ${extra?'extra':''}" data-act="bmanage:${i}">
+  const rows=act.map(x=>{const {B,i,hn,half,hv,mv,get,loss,pnext}=x;k++;const before=cum;cum+=get;const enough=need&&before<need&&cum>=need;if(enough)hitAt=k;const extra=need&&before>=need,todo=need&&!extra;
+    const pctBar=need?Math.min(100,cum/need*100):0;
+    const rem=need-before,units=hn>=4?4:hn,nSell=half>0?Math.ceil(rem/half):99,partial=enough&&hn>0&&nSell<=units;
+    return `<button class="bcard ${todo?'todo':''} ${enough?'hit':''} ${extra?'extra':''}" data-act="bmanage:${i}">
       <span class="bnum">${k}</span>
       <span class="bmid"><b class="bname">${B.type!=='prop'?icon(B.type)+' ':''}${esc(B.name)}</b>
         <span class="bchips">${hn?`<span class="bchip">${hn>=4?'🏨':'🏠×'+hn} 賣 +${$(hv)}</span>`:''}<span class="bchip">📜 抵押 +${$(mv)}</span></span>
-        <span class="bloss">少收 ${$(loss)}</span></span>
-      <span class="bget">+${$(get)}${enough?'<span class="bok">✓ 夠了</span>':''}</span></button>`}).join('');
+        ${partial?`<span class="bpart">💡 其實只要賣 <b>${nSell}</b> 棟房子（+${$(nSell*half)}）就夠，不用抵押這塊</span>`:''}
+        ${todo?`<span class="bcum"><span class="bcbar"><span style="width:${pctBar}%"></span></span><span>累計 <b>${$(cum)}</b> / ${$(need)}</span></span>`:''}
+        <span class="bloss">少收 ${$(loss)} · 對方下回合踩到 ${Math.round(pnext*100)}%</span></span>
+      <span class="bget">+${$(get)}${enough?'<span class="bok">✓ 做到這裡就夠</span>':todo?'<span class="btodo">要做</span>':''}</span></button>`}).join('');
   const short=need?need-T.total:0;
   const tot=Math.max(owed,1),wc=Math.min(cash,owed)/tot*100,wr=Math.max(0,Math.min(raised,owed-Math.min(cash,owed)))/tot*100;
-  const status=!owed?'':!need?(raised?'✅ 籌夠了！回去按「付過路費」':'✅ 現金就夠了，不用賣'):short>0?(ui.bcash===''||ui.bcash==null?`⚠ 全部賣光也還差 ${$(short)}，先輸入手上現金看看`:''):hitAt>0?`👉 做 ${hitAt===1?'第 1 塊':`第 1～${hitAt} 塊`}就夠`:'';
+  const status=!owed?'':!need?(raised?'✅ 籌夠了！回去按「付過路費」':'✅ 現金就夠了，不用賣'):short>0?(ui.bcash===''||ui.bcash==null?`⚠ 全部賣光也還差 ${$(short)}，先輸入手上現金看看`:''):hitAt>0?(hitAt===1?'👉 處理第 1 塊就夠':`👉 第 1～${hitAt} 塊<u>全部</u>處理完才夠`):'';
   const cashIn=!(ui.bcash===''||ui.bcash==null),broke=owed&&need>0&&short>0&&cashIn;
   const bustShake=broke&&!ui.bustShown;ui.bustShown=!!broke;
   const bust=broke?`<div class="bust ${bustShake?'shake':''}"><div class="bust-t">💀 可能破產了</div>
@@ -737,7 +747,7 @@ function assetPanel(){
       return `<div style="font-weight:800;color:${pc(p)};margin-top:8px">${nm(p)}：${$(L.total)}<span class="muted" style="font-weight:600">（賣房子 ${$(L.house)} ＋ 抵押地 ${$(L.mort)}）</span></div>`+
         (items.length?items.map(x=>{const {B,hn,m}=x;
           return `<div class="hot" style="${m?'opacity:.5':''}"><span>${m?'　':`<b>${++k}.</b> `}${esc(B.name)} <span class="muted">${m?'已抵押':`${hn?`先賣${hn>=4?'旅館':hn+' 棟'} ${$(x.hv)} ＋ `:''}抵押 ${$(x.mv)} · 會少收 ${$(x.loss)}`}</span></span><b>${$(x.get)}</b></div>`}).join(''):'<div class="muted">還沒有地</div>')}).join('')+
-    `<div class="muted" style="margin-top:8px">排序＝最划算的排前面：先抵押沒房子、過路費低的地（少收的錢最少），有房子的地排後面。「會少收」是這塊地現在的過路費，抵押後就收不到了。<br>房子用建價一半賣回銀行（旅館算 4 棟）。再加上手上現金，就是最多能付多少。</div>`);
+    `<div class="muted" style="margin-top:8px">排序＝最划算的排前面：先抵押沒房子的地，有房子的地排後面；同一組裡比「每拿 $1 會損失多少過路費」，損失的過路費會照「對方下一步踩到的機率＋平常被踩到的機率」加權，所以快被踩到的地會排後面。「會少收」是這塊地現在的過路費。<br>房子用建價一半賣回銀行（旅館算 4 棟）。再加上手上現金，就是最多能付多少。</div>`);
 
   /* 收租 */
   h+=sec('rent','🎯','收租實力',two(p=>$(RP[p].E)),
@@ -829,13 +839,18 @@ function drawAssetChart(){
       scales:{y:{ticks:{callback:v=>'$'+v.toLocaleString(),font:{size:10}},grid:{color:'#eee4cf'}},x:{grid:{display:false},ticks:{maxTicksLimit:8,font:{size:10}}}}}});
 }
 function liqOrder(g,p){
-  const H=hz(g);
+  const H=hz(g),o=1-p,from=g.pos[o],base=1/Math.max(1,ringLen()),pn={};
+  for(const [d,pr] of dist(from)){const t=dest(from,d);pn[t]=(pn[t]||0)+pr}
+  const w=j=>(pn[j]||0)+base;
+  const SR=S.stationRent||STATION_RENT.slice(1),r=n=>n>0?(SR[Math.min(4,n)-1]||0):0;
+  const sts=S.board.map((B,j)=>j).filter(j=>S.board[j].type==='special'&&ownerOf(g,j)===p&&!isM(g,j));
   return S.board.map((B,i)=>({B,i})).filter(({B,i})=>BUY.includes(B.type)&&ownerOf(g,i)===p).map(({B,i})=>{
     const hn=B.type==='prop'?(H[i]||0):0,m=isM(g,i),half=Math.floor((B.build||0)/2),hv=half*(hn>=4?4:hn),mv=mortVal(i)||0;
-    let loss=m?0:(rentFor(g,i)||0);
-    if(!m&&B.type==='special'){const c=Math.min(4,stationCount(g,p)),SR=S.stationRent||STATION_RENT.slice(1),r=n=>n>0?(SR[n-1]||0):0;loss=c*r(c)-(c-1)*r(c-1)}
+    let loss=0,wloss=0;
+    if(!m&&B.type==='special'){const c=sts.length;loss=c*r(c)-(c-1)*r(c-1);wloss=sts.reduce((a,j)=>a+(j===i?r(c):r(c)-r(c-1))*w(j),0)}
+    else if(!m){loss=rentFor(g,i)||0;wloss=loss*w(i)}
     const get=m?0:hv+mv;
-    return{B,i,hn,m,half,hv,mv,get,loss,grp:m?2:hn?1:0,ratio:get?loss/get:1e9}})
+    return{B,i,hn,m,half,hv,mv,get,loss,wloss,pnext:pn[i]||0,grp:m?2:hn?1:0,ratio:get?wloss/get:1e9}})
   .sort((a,b)=>a.grp-b.grp||a.ratio-b.ratio||b.get-a.get);
 }
 function liq(g,p){const H=hz(g);let house=0,mort=0;
@@ -1043,11 +1058,9 @@ function setPanel(){
     <div class="fgrid">${[0,1,2,3].map(k=>`<label>${k+1} 個<input type="number" inputmode="numeric" data-sr="${k}" value="${(S.stationRent||[])[k]??0}"></label>`).join('')}</div>`;
   const lb=S.lastBackup?new Date(S.lastBackup):null,steps=S.games.reduce((a,g)=>a+g.events.length,0);
   h+=`<h3>備份</h3><div class="muted" style="margin-bottom:8px">資料只存在這台平板的瀏覽器裡，建議每次玩完備份一次。${lb?`上次備份：${lb.getMonth()+1}/${lb.getDate()} ${String(lb.getHours()).padStart(2,'0')}:${String(lb.getMinutes()).padStart(2,'0')}`:'<b style="color:var(--stamp)">還沒有備份過</b>'}（目前共 ${S.games.length} 局、${steps} 步）</div>
-    <div class="row"><button class="ghost" data-act="export">⬇ 下載備份檔</button><button class="ghost" data-act="copybk">📋 複製備份文字</button></div>
-    <div class="muted" style="margin:12px 0 6px">還原：選擇備份檔，或把備份文字貼在下面。</div>
-    <div class="row"><label class="ghost" style="cursor:pointer">📂 選擇備份檔<input id="impfile" type="file" accept=".json,application/json,text/plain" style="display:none"></label></div>
-    <textarea id="imptxt" placeholder="或把複製的備份文字貼在這裡" style="width:100%;height:70px;margin-top:8px;border:1.5px solid var(--line);border-radius:8px;padding:8px;font-size:13px;font-family:inherit"></textarea>
-    <button class="ghost" data-act="imptxt" style="margin-top:6px">用貼上的文字還原</button>`;
+    <div class="row"><button class="ghost" data-act="export">⬇ 下載備份檔</button></div>
+    <div class="muted" style="margin:12px 0 6px">還原：選擇之前下載的備份檔。</div>
+    <div class="row"><label class="ghost" style="cursor:pointer">📂 選擇備份檔<input id="impfile" type="file" accept=".json,application/json,text/plain" style="display:none"></label></div>`;
   h+=`<h3>資料</h3><button class="ghost warn" data-act="reset">清除所有資料</button>`;
   return h;
 }
@@ -1087,7 +1100,7 @@ function summaryHTML(){
     <div class="luck">到目前的戰績（含這局）：${A} 比較衰 <b>${r[0]}</b> 局 · ${B} 比較衰 <b>${r[1]}</b> 局${r[2]?` · 平手 ${r[2]} 局`:''}</div>
     <div class="muted" style="margin-top:8px">開新的一局後，地主、房子和位置都會重來；這局的記錄會留在統計和歷史裡。</div>
     ${!S.lastBackup||Date.now()-S.lastBackup>86400000?`<div class="warnbox" style="margin-top:10px">💾 ${S.lastBackup?'已經超過一天沒備份了':'還沒有備份過'}，建議先備份再開新局。
-      <div class="row" style="margin-top:8px"><button class="ghost" data-act="export">⬇ 下載備份檔</button><button class="ghost" data-act="copybk">📋 複製備份文字</button></div></div>`:`<div class="muted" style="margin-top:6px">✓ 今天已經備份過了。</div>`}
+      <div class="row" style="margin-top:8px"><button class="ghost" data-act="export">⬇ 下載備份檔</button></div></div>`:`<div class="muted" style="margin-top:6px">✓ 今天已經備份過了。</div>`}
     <button class="sb red" data-act="confirmnew" style="margin-top:14px">開始新的一局</button>
     <div class="sh-foot"><span></span><button class="ghost" data-act="cancel">先不要，繼續這局</button></div></div></div>`;
 }
@@ -1175,10 +1188,10 @@ function resize(delta){
 function bkText(){return JSON.stringify({app:'eu-trip-tracker',v:3,data:S})}
 function markBackup(){S.lastBackup=Date.now();save();render()}
 function exportData(){
-  const d=new Date(),f=`大富翁記錄器備份_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
+  const d=new Date(),z=n=>String(n).padStart(2,'0'),f=`大富翁記錄器備份_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.json`;
   try{const u=URL.createObjectURL(new Blob([bkText()],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=f;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
-    setTimeout(()=>{if(confirm('有看到備份檔下載下來嗎？\n按「確定」記錄為已備份；沒看到的話按「取消」，改用「複製備份文字」。'))markBackup()},600)}
-  catch(e){alert('這台裝置不能直接下載，請改用「複製備份文字」。')}
+    setTimeout(()=>{if(confirm(`有看到備份檔「${f}」下載下來嗎？\n按「確定」記錄為已備份；沒看到的話按「取消」再試一次。`))markBackup()},600)}
+  catch(e){alert('這台裝置不能直接下載備份檔，請換一個瀏覽器試試。')}
 }
 function copyBackup(){
   const t=bkText();
@@ -1245,7 +1258,7 @@ document.addEventListener('click',ev=>{
     case 'undo':undo();return;
     case 'export':exportData();return;
     case 'copybk':copyBackup();return;
-    case 'imptxt':{const t=document.getElementById('imptxt').value.trim();if(t)importText(t);return}
+    case 'imptxt':{const el=document.getElementById('imptxt');const t=el?el.value.trim():'';if(t)importText(t);return}
     case 'scope':ui.scope=arg;break;
     case 'stv':ui.stv=arg;break;
     case 'stmode':S.stMode=arg;save();break;
