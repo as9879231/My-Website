@@ -95,6 +95,39 @@ table.simple td.win{font-weight:900}
 .cell .pr{font-size:clamp(7px,.85vw,10px);color:var(--muted);line-height:1.1}
 .cell .hs{font-size:clamp(8px,.95vw,11px);color:#2e8b3e;font-weight:800;line-height:1;letter-spacing:-1px}
 .cell .hs.hotel{color:#fff;background:#c8372d;border-radius:3px;padding:1px 3px;letter-spacing:0}
+/* 平板格子字體：跟著棋盤大小縮放 */
+.board{container-type:inline-size;width:min(100%,calc((100vh - 118px) * var(--ar)))}
+.cell{padding:clamp(5px,1cqw,9px) 1px clamp(8px,1.3cqw,12px);gap:1px}
+.cell .nm{font-size:clamp(9px,1.85cqw,17px);line-height:1.12;font-weight:700;word-break:normal;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;letter-spacing:-.02em}
+.cell .ic{font-size:clamp(10px,2cqw,19px)}
+.cell .pr{font-size:clamp(8px,1.35cqw,13px);font-weight:600}
+.cell .hs{font-size:clamp(9px,1.6cqw,15px)}
+.cell .mgs{font-size:clamp(8px,1.4cqw,13px)}
+.cell .band{height:clamp(5px,1cqw,9px)}
+.cell .tok i{width:clamp(9px,1.7cqw,16px);height:clamp(9px,1.7cqw,16px)}
+@media (min-width:961px){.app{grid-template-columns:minmax(0,1fr) 340px;gap:14px}}
+@media (orientation:landscape) and (max-height:900px){body{padding:8px 12px 40px}header{margin-bottom:4px}header h1{font-size:22px}}
+/* ===== 精緻桌遊風 ===== */
+.board{gap:4px;padding:5px;border-radius:14px;background:linear-gradient(160deg,#22325a,#15203b);box-shadow:0 14px 34px rgba(29,42,68,.28),inset 0 0 0 2px rgba(255,255,255,.06)}
+.cell{border-radius:6px;box-shadow:inset 0 -2px 0 rgba(29,42,68,.08)}
+.cell.special{background:#f1e8d4}
+.cell.buyable.free{background:#fffdf8}
+.cell.owned{background:var(--card);background:color-mix(in srgb,var(--own) 42%,#fffaf0);box-shadow:inset 0 0 0 clamp(2px,.45cqw,4px) var(--own)}
+.cell.owned .band{height:clamp(7px,1.6cqw,14px)}
+.cell.owned .nm{color:#1d2a44;color:color-mix(in srgb,var(--own) 35%,#111a2e)}
+.cell.owned .hs{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.cell.owned.mgd{box-shadow:inset 0 0 0 clamp(2px,.45cqw,4px) var(--own);background:repeating-linear-gradient(135deg,#efe7d6 0 5px,#e6dcc7 5px 10px)}
+.cell.owned.mgd .nm{color:var(--ink)}
+.cell .hs{display:block;font-size:clamp(9px,1.55cqw,15px);letter-spacing:-.12em;line-height:1;color:inherit;margin-top:1px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.15));white-space:nowrap;max-width:100%;overflow:hidden}
+.cell .hs.hotel{background:none;padding:0;font-size:clamp(12px,2.2cqw,21px);letter-spacing:0}
+.board .center{border-radius:10px;background:radial-gradient(ellipse at 50% 40%,#fffaf0 0%,#f3ead6 75%);box-shadow:inset 0 0 0 2px rgba(29,42,68,.06)}
+.board .center .ct{letter-spacing:.2em}
+.board .vsbox{border-width:2px;box-shadow:0 3px 0 rgba(29,42,68,.08)}
+.scorebar{display:flex;width:min(100%,420px);height:clamp(8px,1.4cqw,14px);border-radius:999px;overflow:hidden;border:2px solid var(--ink);background:var(--line)}
+.scorebar span{display:block;height:100%;transition:flex .5s}
+.scorecap{font-size:clamp(10px,1.4cqw,14px);color:var(--muted);margin-top:-2px}
+.center.split .scorebar{width:100%}
 .houserow{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
 .deed{position:relative;border:2px solid var(--ink);border-radius:12px;background:#fff;padding:0 12px 14px;overflow:hidden;text-align:center;margin:4px 0 8px}
 .deed .dband{height:12px;margin:0 -12px 10px}
@@ -158,7 +191,18 @@ table.simple td.win{font-weight:900}
 .mfloat{position:absolute;right:10px;top:-6px;font-weight:900;font-size:18px;color:var(--teal);animation:mfl 1.3s ease-out forwards;pointer-events:none}
 @keyframes mfl{0%{opacity:0;transform:translateY(12px)}20%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
 .houserow button{border:1.5px solid var(--ink);background:#fff;border-radius:8px;width:38px;height:34px;font-size:18px;font-weight:800}
-.cell .hc{position:absolute;top:8px;right:3px;font-size:10px;font-weight:800;color:var(--ink)}
+.cell .hc{position:absolute;top:clamp(6px,1.3cqw,12px);right:3px;font-size:clamp(10px,1.5cqw,14px);font-weight:900;color:var(--ink);background:rgba(255,255,255,.75);border-radius:4px;padding:0 3px}
+/* 熱度圖 */
+.cell.heat{box-shadow:none;transition:background .3s}
+.cell.heat.lane{box-shadow:0 0 0 2px var(--ink)}
+.cell.heat .tok{z-index:2}
+.cell.heat .band,.cell.heat .hs,.cell.heat .pr,.cell.heat .mgs,.cell.heat .ic{display:none}
+.cell.heat .nm{opacity:.8;font-size:clamp(8px,1.45cqw,14px);font-weight:600;color:#3d2a12}
+.cell.heat .hc{position:static;order:-1;background:none;padding:0;font-size:clamp(14px,3cqw,30px);font-weight:900;line-height:1;color:#5a3a12;font-variant-numeric:tabular-nums;margin-bottom:2px}
+.cell.heat.hdark .nm,.cell.heat.hdark .hc{color:#fff;opacity:1}
+.cell.heat.mgd{background-image:none}
+.hlegend{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.hgrad{display:inline-block;width:120px;height:10px;border-radius:999px;background:linear-gradient(90deg,hsl(44 55% 96%),hsl(25 72% 71%),hsl(6 90% 46%));border:1px solid var(--line)}
 .center{grid-column:2 / var(--ce);grid-row:2 / var(--re);background:var(--paper);border-radius:4px;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:clamp(6px,1.4vw,16px);padding:10px;text-align:center;
   background-image:repeating-linear-gradient(45deg,rgba(29,42,68,.025) 0 10px,transparent 10px 20px)}
@@ -284,7 +328,7 @@ const DEFAULT_BOARD=[['起點','start'],['摩納哥','prop',1800],['命運','fat
 ['阿姆斯特丹機場','again'],['波士尼亞','prop',1200],['葡萄牙','prop',2000],['捷克','prop',1800],['布拉格中央站','special',2000],['丹麥','prop',2800],['命運','fate'],['羅馬尼亞','prop',2000],['芬蘭','prop',2600],
 ['聖誕老人村','spin'],['法國','prop',2600],['機會','chance'],['德國','prop',3000],['希臘','prop',1600],['雅典火車站','special',2000],['匈牙利','prop',2800],['愛爾蘭','prop',2800],['義大利','prop',1400],
 ['知名建築','pause'],['荷蘭','prop',2400],['西班牙','prop',1400],['命運','fate'],['瑞典','prop',2600],['日內瓦火車站','special',2000],['機會','chance'],['瑞士','prop',3200],['英國','prop',2200]].map(([name,type,price])=>({name,type,price}));
-const HOUSE=n=>n>=4?'<span class="hs hotel">旅館</span>':n>0?`<span class="hs">${'⌂'.repeat(n)}</span>`:'';
+const HOUSE=n=>n>=4?'<span class="hs hotel">🏨</span>':n>0?`<span class="hs">${'🏠'.repeat(n)}</span>`:'';
 const hz=g=>g.houses||(g.houses={});
 const RENT=Object.fromEntries([
 ['摩納哥',[700,2000,5500,7500,9500],1000,900],['挪威',[700,2000,5500,7500,9500],1000,900],['奧地利',[300,900,2700,4000,5500],500,500],
@@ -421,9 +465,10 @@ function stats(events){
 function renderModes(){
   const m=[['rec','記錄落點'],['own','管理地產'],['heat','熱度圖']];
   document.getElementById('modes').innerHTML=m.map(([k,l])=>`<button data-act="mode:${k}" class="${ui.mode===k?'on':''}">${l}</button>`).join('');
-  document.getElementById('hint').textContent=
+  const hint=document.getElementById('hint');
+  if(ui.mode==='heat'){hint.innerHTML=`<span class="hlegend">${ui.scope==='all'?'全部局':esc(gLabel(sg()))}　被停到的次數　少 <span class="hgrad"></span> 多　· 🔥 前三名</span>`;return}
+  hint.textContent=
     ui.mode==='own'?`點地產或${SN()}：換地主、抵押／贖回、調整房子`:
-    ui.mode==='heat'?'顏色越深＝被停到越多次，右上角數字是次數':
     '點右邊的骰子點數，棋子會自己走過去';
 }
 function renderBoard(){
@@ -431,7 +476,8 @@ function renderBoard(){
   el.style.gridTemplateColumns=`repeat(${a},minmax(0,1fr))`;
   el.style.gridTemplateRows=`repeat(${b},minmax(0,1fr))`;
   el.style.setProperty('--ar',a/b);el.style.aspectRatio=`${a}/${b}`;
-  const {sq}=stats(scopeEvents());const mx=Math.max(1,...sq);
+  const {sq}=stats(statEvents());const mx=Math.max(1,...sq),hmn=Math.min(...sq);
+  const top3=ui.mode==='heat'?sq.map((c,i)=>({c,i})).filter(x=>x.c).sort((a,b)=>b.c-a.c).slice(0,3).map(x=>x.i):[];
   const li=laneIdx();
   const gpos=i=>{let {r,c}=cellPos(i,a,b);if(VER().ccw&&a===b)[r,c]=[c,r];return {r,c}};
   let fp={r:b,c:1},dr=-1,dc=1;
@@ -445,13 +491,14 @@ function renderBoard(){
     const o=ownerOf(g,i),buy=BUY.includes(B.type);
     const at=p=>ui.anim&&ui.anim.p===p?ui.anim.at:g.pos[p];
     const toks=[0,1].filter(p=>at(p)===i).map(p=>`<i style="background:${pc(p)}"></i>`).join('');
-    let bg='';
-    if(ui.mode==='heat'&&sq[i])bg=`background:rgba(226,169,59,${(0.15+0.85*sq[i]/mx).toFixed(2)});`;
-    h+=`<div class="cell ${buy?'buyable':'special'} ${B.lane?'lane':''} ${buy&&o<0?'free':''} ${isM(g,i)?'mgd':''} ${ui.sel===i||ui.manage===i?'sel':''} ${ui.anim&&ui.anim.at===i?'step':''}" data-sq="${i}"
-      style="grid-row:${r};grid-column:${c};${o>=0?`--own:${pc(o)};`:''}${bg}">
+    let bg='',hot='';
+    if(ui.mode==='heat'){const t=(sq[i]-hmn)/((mx-hmn)||1);
+      bg=`background:hsl(${(44-38*t).toFixed(0)} ${(55+35*t).toFixed(0)}% ${(96-50*t).toFixed(0)}%);`;hot=`heat ${t>.7?'hdark':''}`}
+    h+=`<div class="cell ${buy?'buyable':'special'} ${o>=0&&ui.mode!=='heat'?'owned':''} ${hot} ${B.lane?'lane':''} ${buy&&o<0?'free':''} ${isM(g,i)?'mgd':''} ${ui.sel===i||ui.manage===i?'sel':''} ${ui.anim&&ui.anim.at===i?'step':''}" data-sq="${i}"
+      style="grid-row:${r};grid-column:${c};${o>=0&&ui.mode!=='heat'?`--own:${pc(o)};`:''}${bg}">
       <span class="band"></span>${!buy||B.type!=='prop'?`<span class="ic">${B.type==='start'&&!B.lane?(()=>{const q=gpos((i+1)%n);return q.c<c?'⬅':q.c>c?'➡':q.r<r?'⬆':'⬇'})():(S.lane&&i===S.lane.from?'🚄':icon(B.type))}</span>`:''}
       <span class="nm">${esc(B.name)}</span>${B.price&&o<0?`<span class="pr">${B.price}</span>`:''}${B.type==='prop'&&o>=0?HOUSE(hz(g)[i]||0):''}${isM(g,i)?`<span class="mgs ${ui.manim&&ui.manim.sq===i&&ui.manim.on?'slam':''}">抵押</span>`:''}
-      ${ui.mode==='heat'&&sq[i]?`<span class="hc">${sq[i]}</span>`:''}
+      ${ui.mode==='heat'?`<span class="hc" ${sq[i]?'':'style="opacity:.3"'}>${top3.includes(i)?'🔥':''}${sq[i]}</span>`:''}
       <span class="tok">${toks}</span></div>`;
   });
   const st=stats(g.events).s;
@@ -466,7 +513,7 @@ function renderBoard(){
     const main=(dr>0)===(dc>0);
     h+=`<div class="center split" style="--ce:${a};--re:${b}">
       <svg class="laneline" viewBox="0 0 100 100" preserveAspectRatio="none">${main?'<line x1="0" y1="0" x2="100" y2="100"/>':'<line x1="0" y1="100" x2="100" y2="0"/>'}</svg>
-      <div class="blk ${main?'tr':'tl'}"><div class="ct">${esc(VER().name)}</div><div class="cs">第 ${S.cur+1} 局 · ${st[0].n+st[1].n} 步</div>${vsb(0)}</div>
+      <div class="blk ${main?'tr':'tl'}"><div class="ct">${esc(VER().name)}</div><div class="cs">第 ${S.cur+1} 局 · ${st[0].n+st[1].n} 步</div>${vsb(0)}${scoreBar(st)}</div>
       <div class="blk ${main?'bl':'br'}">${vsb(1)}${turnH}${newH}</div>
     </div>`;
   }else
@@ -474,12 +521,16 @@ function renderBoard(){
     <div class="ct">${esc(VER().name)}</div>
     <div class="cs">第 ${S.cur+1} 局 · 已記錄 ${st[0].n+st[1].n} 步</div>
     <div class="vs">${[0,1].map(vsb).join('')}</div>
+    ${scoreBar(st)}
     ${turnH}
     <button class="ghost" data-act="newgame" style="background:var(--card);font-size:clamp(11px,1.2vw,14px)">🔄 重玩（開新的一局）</button>
   </div>`;
   el.innerHTML=h;
 }
 
+function scoreBar(st){const a=st[0].opp,b=st[1].opp,t=a+b;
+  return `<div class="scorebar" title="誰比較常踩到對方的地">${t?`<span style="flex:${a};background:${pc(0)}"></span><span style="flex:${b};background:${pc(1)}"></span>`:'<span style="flex:1;background:var(--line)"></span>'}</div>
+  <div class="scorecap">${t?(a===b?'目前打平':`<b style="color:${pc(a>b?0:1)}">${esc(P(a>b?0:1).name)}</b> 比較衰 · ${Math.round(Math.max(a,b)/t*100)}%`):'還沒有人踩到對方的地'}</div>`}
 /* ---------- side ---------- */
 function evText(e){  if(e.nl&&e.hadj)return `${esc(P(e.p).name)} ${e.hd>0?'手動加了':'賣掉'} ${Math.abs(e.hd)} 棟房子 · <b>${esc((S.board[e.sq]||{name:'?'}).name)}</b> <span class="tag" style="background:#2e8b3e">${e.hd>0?'🏠 加房子':'🏠 賣房子'}</span>`;
   if(e.nl&&e.sold)return `${esc(P(e.p).name)} 把 <b>${esc((S.board[e.sq]||{name:'?'}).name)}</b> 賣回銀行 <span class="tag" style="background:#9a8f7a">賣地</span>`;
