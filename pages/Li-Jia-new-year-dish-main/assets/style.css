@@ -203,6 +203,7 @@ body {
     position: relative;
     animation: fadeIn 0.3s ease;
     max-height: 90vh;
+    max-height: 90dvh;
     overflow-y: auto;
 }
 
@@ -351,6 +352,18 @@ body {
         width: 95%;
         padding: 20px;
         max-height: 85vh;
+        max-height: 88dvh;
+    }
+
+    .modal-body {
+        padding: 16px;
+    }
+
+    /* Prevent iOS auto-zoom when focusing inputs */
+    .form-input,
+    .form-textarea,
+    select {
+        font-size: 16px;
     }
 
     /* Dashboard Title Area */

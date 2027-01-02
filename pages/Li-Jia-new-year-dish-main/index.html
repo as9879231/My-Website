@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>合誼年菜</title>
-    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/style.css?v=2">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icon.png">
     <link rel="icon" type="image/png" href="assets/icon.png">
     <!-- Firebase SDKs -->
@@ -162,8 +162,43 @@
 
         .menu-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 40px;
+            grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+            gap: 24px;
+        }
+
+        @media (max-width: 480px) {
+            .hero {
+                height: auto;
+                min-height: 55vh;
+                padding: 50px 0;
+            }
+
+            .hero-title {
+                font-size: 2.2rem;
+                line-height: 1.3;
+            }
+
+            .menu-section {
+                padding: 40px 0;
+            }
+
+            .section-title {
+                font-size: 1.8rem;
+                margin-bottom: 30px;
+            }
+
+            .dish-info {
+                padding: 20px 18px;
+            }
+
+            .dish-meta {
+                gap: 10px;
+                flex-wrap: wrap;
+            }
+
+            .detail-row strong {
+                flex-shrink: 0;
+            }
         }
 
         .dish-card {
@@ -242,14 +277,15 @@
         .cart-panel {
             position: fixed;
             top: 0;
-            right: -400px;
-            width: 380px;
+            right: -100vw;
+            width: min(380px, 100vw);
             height: 100vh;
+            height: 100dvh;
             background: var(--white);
             box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
             z-index: 2000;
             transition: right 0.3s ease;
-            padding: 30px;
+            padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
             display: flex;
             flex-direction: column;
         }
@@ -267,6 +303,8 @@
         .cart-item {
             display: flex;
             justify-content: space-between;
+            align-items: center;
+            gap: 10px;
             margin-bottom: 15px;
             font-family: 'Noto Sans TC';
         }
@@ -274,8 +312,10 @@
         .cart-controls button {
             background: #eee;
             border: none;
-            width: 25px;
-            height: 25px;
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            font-size: 1rem;
             cursor: pointer;
         }
 
@@ -487,15 +527,27 @@
             <div style="margin-bottom: 20px;">
                 <h4 style="color:#666; margin-bottom:10px;">訂購人資料</h4>
                 <div class="detail-row" style="display:flex; margin-bottom:5px;">
-                    <strong style="width:80px;">姓名:</strong>
+                    <strong style="width:90px;">訂單編號:</strong>
+                    <span id="preCustomId" style="font-weight:bold; color:var(--primary-red);"></span>
+                </div>
+                <div class="detail-row" style="display:flex; margin-bottom:5px;">
+                    <strong style="width:90px;">紙本張數:</strong>
+                    <span id="prePaperSheet"></span>
+                </div>
+                <div class="detail-row" style="display:flex; margin-bottom:5px;">
+                    <strong style="width:90px;">姓名:</strong>
                     <span id="preName"></span>
                 </div>
                 <div class="detail-row" style="display:flex; margin-bottom:5px;">
-                    <strong style="width:80px;">電話:</strong>
+                    <strong style="width:90px;">電話:</strong>
                     <span id="prePhone"></span>
                 </div>
                 <div class="detail-row" style="display:flex; margin-bottom:5px;">
-                    <strong style="width:80px;">付款方式:</strong>
+                    <strong style="width:90px;">備註:</strong>
+                    <span id="preNote"></span>
+                </div>
+                <div class="detail-row" style="display:flex; margin-bottom:5px;">
+                    <strong style="width:90px;">付款方式:</strong>
                     <span style="color:var(--primary-red); font-weight:bold;">現場付款</span>
                 </div>
             </div>
@@ -589,11 +641,8 @@
             </div>
 
             <div style="display:flex; gap:10px; margin-bottom:10px;">
-                <button onclick="shareToLine()" class="btn"
-                    style="flex:1; padding:12px; font-size:1rem; background:#06c755; color:white; border:none;">儲存訂單到
-                    LINE</button>
                 <button onclick="printOrder()" class="btn btn-outline"
-                    style="flex:1; padding:12px; font-size:1rem; border-color:#d35400; color:#d35400;">🖨️ 列印 /
+                    style="width:100%; padding:12px; font-size:1rem; border-color:#d35400; color:#d35400;">🖨️ 列印 /
                     存檔</button>
             </div>
             <button onclick="closeConfirmation()" class="btn btn-primary"
@@ -638,14 +687,14 @@
                 </div>
             </div>
             <p style="margin-top:30px; font-size:0.9rem; color:#95a5a6;">&copy; 2025 合誼年菜. All rights reserved. (System
-                v1.8)</p>
+                v1.9)</p>
         </div>
     </footer>
 
     <div id="toast" class="toast">訂單已成功送出！</div>
 
-    <script src="assets/store.js?v=10"></script>
-    <script src="assets/app.js?v=11"></script>
+    <script src="assets/store.js?v=14"></script>
+    <script src="assets/app.js?v=15"></script>
 </body>
 
 </html>

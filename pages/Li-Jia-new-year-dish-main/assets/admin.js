@@ -4,40 +4,52 @@
 
 // Initialize
 document.addEventListener('DOMContentLoaded', async () => {
-    await Store.init();
-
-    // ID of overlay
-    const overlay = document.getElementById('loginOverlay');
-
-    // Monitor Auth State (Auto Login)
-    if (Store.monitorAuth) {
-        Store.monitorAuth((user) => {
-            if (user) {
-                console.log("Admin logged in:", user.email);
-                overlay.style.display = 'none';
-                // Sync Counter automatically on login
-                if (Store.syncOrderCounter) Store.syncOrderCounter();
-            } else {
-                console.log("No admin user.");
-                overlay.style.display = 'flex';
-            }
-        });
-    }
-
-    await initializeYearSelector();
-
-    // Initial Load
-    switchTab('orders');
-
     // Mobile toggle
-    document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    if (sidebarToggle) sidebarToggle.addEventListener('click', toggleSidebar);
 
     // Search Listener
     const searchInput = document.getElementById('searchInput');
     if (searchInput) {
         searchInput.addEventListener('input', searchOrders);
     }
+
+    await Store.init();
+
+    // ID of overlay
+    const overlay = document.getElementById('loginOverlay');
+
+    // Monitor Auth State (Auto Login & Reload data once authenticated)
+    if (Store.monitorAuth) {
+        Store.monitorAuth(async (user) => {
+            if (user) {
+                console.log("Admin logged in:", user.email);
+                overlay.style.display = 'none';
+                // Sync Counter automatically on login
+                if (Store.syncOrderCounter) await Store.syncOrderCounter();
+                await initializeYearSelector();
+                const activeTab = TABS.find(tab => document.getElementById(`nav-${tab}`)?.classList.contains('active')) || 'orders';
+                switchTab(activeTab);
+            } else {
+                console.log("No admin user.");
+                overlay.style.display = 'flex';
+            }
+        });
+    } else {
+        await initializeYearSelector();
+        switchTab('orders');
+    }
 });
+
+function updateHeaderOrderingYearBadge() {
+    const badge = document.getElementById('headerOrderingYearBadge');
+    if (!badge) return;
+    const isDifferent = Number(Store.currentYear) !== Number(Store.orderingYear);
+    badge.classList.toggle('is-different', isDifferent);
+    badge.innerText = isDifferent
+        ? `⚠️ 前台固定：${Store.orderingYear} 年（目前檢視 ${Store.currentYear} 年）`
+        : `📌 前台固定：${Store.orderingYear} 年`;
+}
 
 async function initializeYearSelector() {
     const select = document.getElementById('yearSelect');
@@ -45,11 +57,18 @@ async function initializeYearSelector() {
     const years = await Store.getAvailableYears();
     select.innerHTML = years.map(year => `<option value="${year}">${year} 年</option>`).join('');
     select.value = String(Store.currentYear);
+    updateHeaderOrderingYearBadge();
     await Store.loadProducts(Store.currentYear);
 }
 
 async function changeYear(value) {
-    await Store.setCurrentYear(value);
+    selectedOrderIds.clear();
+    orderSelectionMode = false;
+    const sheetFilter = document.getElementById('sheetFilter');
+    if (sheetFilter) sheetFilter.value = 'all';
+    await Store.setViewYear(value);
+    updateHeaderOrderingYearBadge();
+    currentOrders = await Store.getOrders();
     const activeTab = TABS.find(tab => document.getElementById(`nav-${tab}`).classList.contains('active')) || 'orders';
     switchTab(activeTab);
 }
@@ -58,14 +77,23 @@ async function createNewYear() {
     const input = prompt('要新增哪一年？例如 2027');
     if (!input) return;
     const year = Number(input.trim());
-    const copy = confirm(`建立 ${year} 年年度資料？\n\n按「確定」會複製目前年度菜單到新年度（售完狀態會重設）。\n按「取消」會建立空白年度。`);
+    const copy = confirm(`建立 ${year} 年年度資料？\n\n按「確定」會複製目前檢視年度的菜單到新年度（售完狀態會重設）。\n按「取消」會建立空白年度。\n\n（訂購頁面仍會固定在 ${Store.orderingYear} 年，不會自動切換。）`);
     try {
         const copied = await Store.createYear(year, copy);
+        selectedOrderIds.clear();
+        orderSelectionMode = false;
+        const sheetFilter = document.getElementById('sheetFilter');
+        if (sheetFilter) sheetFilter.value = 'all';
+        currentOrders = await Store.getOrders();
         const select = document.getElementById('yearSelect');
         const years = await Store.getAvailableYears();
         select.innerHTML = years.map(item => `<option value="${item}">${item} 年</option>`).join('');
         select.value = String(year);
-        alert(copy ? `已建立 ${year} 年，複製 ${copied} 道菜色。` : `已建立 ${year} 年空白菜單。`);
+        updateHeaderOrderingYearBadge();
+        alert(
+            (copy ? `已建立 ${year} 年，複製 ${copied} 道菜色。` : `已建立 ${year} 年空白菜單。`) +
+            `\n\n目前訂購頁面仍固定顯示 ${Store.orderingYear} 年；如需切換對外年度，請到「系統設定」調整。`
+        );
         const activeTab = TABS.find(tab => document.getElementById(`nav-${tab}`).classList.contains('active')) || 'orders';
         switchTab(activeTab);
     } catch (error) {
@@ -103,13 +131,12 @@ function switchTab(tabId) {
     TABS.forEach(t => document.getElementById(`nav-${t}`).classList.remove('active'));
     document.getElementById(`nav-${tabId}`).classList.add('active');
 
-    // Toggle Search Visibility (Only for Orders)
-    const searchInput = document.getElementById('searchInput');
-    if (searchInput) {
-        searchInput.style.display = (tabId === 'orders') ? 'block' : 'none';
-    }
-
     // Update View
+    const isOrdersTab = tabId === 'orders';
+    document.body.classList.toggle('selection-mode-active', isOrdersTab && orderSelectionMode);
+    const bulkToolbar = document.getElementById('bulkActionsToolbar');
+    if (bulkToolbar && !isOrdersTab) bulkToolbar.classList.remove('visible');
+
     if (tabId === 'orders') {
         document.getElementById('ordersSection').style.display = 'block';
         document.getElementById('statsSection').classList.add('hidden');
@@ -180,40 +207,105 @@ function closeSidebarOutside(e) {
 var currentOrders = [];
 const selectedOrderIds = new Set();
 let orderSelectionMode = false;
+let orderStatusFilter = 'all';
 
-function searchOrders() {
-    let term = document.getElementById('searchInput').value.trim().toLowerCase();
+function setOrderStatusFilter(status) {
+    orderStatusFilter = status || 'all';
+    document.querySelectorAll('.status-filter-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.statusFilter === orderStatusFilter);
+    });
+    applyOrderFilters();
+}
 
-    // Specific Search (starts with #)
-    if (term.startsWith('#')) {
-        const idTerm = term.substring(1);
+function updateOrderStatusCounts(orders) {
+    const counts = { all: orders.length, processing: 0, confirmed: 0, completed: 0, cancelled: 0 };
+    orders.forEach(o => {
+        if (o.status === 'new' || o.status === 'processing') counts.processing++;
+        else if (o.status === 'confirmed') counts.confirmed++;
+        else if (o.status === 'completed') counts.completed++;
+        else if (o.status === 'cancelled') counts.cancelled++;
+    });
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+    setText('countStatusAll', counts.all);
+    setText('countStatusProcessing', counts.processing);
+    setText('countStatusConfirmed', counts.confirmed);
+    setText('countStatusCompleted', counts.completed);
+    setText('countStatusCancelled', counts.cancelled);
+}
 
-        if (!idTerm) {
-            renderOrders(currentOrders);
-            return;
+function populateOrderSheetFilter(orders) {
+    const select = document.getElementById('sheetFilter');
+    if (!select) return;
+    const prevValue = select.value || 'all';
+    const sheets = new Set();
+    let hasBlank = false;
+    orders.forEach(o => {
+        if (o.paperSheet == null || o.paperSheet === '') hasBlank = true;
+        else sheets.add(String(o.paperSheet));
+    });
+    const sorted = [...sheets].sort((a, b) => Number(a) - Number(b));
+    let html = '<option value="all">全部張數</option>';
+    sorted.forEach(s => {
+        const safe = Store.escapeHtml(s);
+        html += `<option value="${safe}">第 ${safe} 張</option>`;
+    });
+    if (hasBlank) html += '<option value="__blank__">未填紙本張數</option>';
+    select.innerHTML = html;
+    const validValues = new Set(['all', ...sorted, ...(hasBlank ? ['__blank__'] : [])]);
+    select.value = validValues.has(prevValue) ? prevValue : 'all';
+}
+
+function applyOrderFilters() {
+    const searchEl = document.getElementById('searchInput');
+    const paymentEl = document.getElementById('paymentFilter');
+    const sheetEl = document.getElementById('sheetFilter');
+
+    const term = searchEl ? searchEl.value.trim().toLowerCase() : '';
+    const payment = paymentEl ? paymentEl.value : 'all';
+    const sheet = sheetEl ? sheetEl.value : 'all';
+
+    let filtered = currentOrders;
+
+    if (orderStatusFilter !== 'all') {
+        filtered = filtered.filter(o => {
+            if (orderStatusFilter === 'processing') return o.status === 'processing' || o.status === 'new';
+            return o.status === orderStatusFilter;
+        });
+    }
+
+    if (payment === 'paid') {
+        filtered = filtered.filter(o => o.paymentStatus === 'paid');
+    } else if (payment === 'unpaid') {
+        filtered = filtered.filter(o => o.paymentStatus !== 'paid');
+    }
+
+    if (sheet === '__blank__') {
+        filtered = filtered.filter(o => o.paperSheet == null || o.paperSheet === '');
+    } else if (sheet !== 'all') {
+        filtered = filtered.filter(o => String(o.paperSheet) === sheet);
+    }
+
+    if (term) {
+        if (term.startsWith('#')) {
+            const idTerm = term.substring(1);
+            if (idTerm) {
+                filtered = filtered.filter(o => o.id && o.id.toString().toLowerCase() === idTerm);
+            }
+        } else {
+            filtered = filtered.filter(o =>
+                (o.id && o.id.toString().toLowerCase().includes(term)) ||
+                (o.paperSheet != null && String(o.paperSheet).includes(term)) ||
+                (o.name && o.name.toLowerCase().includes(term)) ||
+                (o.phone && o.phone.includes(term))
+            );
         }
-
-        const filtered = currentOrders.filter(o =>
-            o.id && o.id.toString().toLowerCase() === idTerm
-        );
-        renderOrders(filtered);
-        return;
     }
-
-    if (!term) {
-        renderOrders(currentOrders);
-        return;
-    }
-
-    // Broad Search (ID, Name, Phone)
-    const filtered = currentOrders.filter(o =>
-        (o.id && o.id.toString().toLowerCase().includes(term)) ||
-        (o.paperSheet != null && String(o.paperSheet).includes(term)) ||
-        (o.name && o.name.toLowerCase().includes(term)) ||
-        (o.phone && o.phone.includes(term))
-    );
 
     renderOrders(filtered);
+}
+
+function searchOrders() {
+    applyOrderFilters();
 }
 
 async function loadOrders() {
@@ -221,11 +313,13 @@ async function loadOrders() {
     tableBody.innerHTML = '<tr><td colspan="10" style="text-align:center;">載入中...</td></tr>';
 
     currentOrders = await Store.getOrders();
-    const availableIds = new Set(currentOrders.map(order => String(order.id)));
+    const availableIds = new Set(currentOrders.map(order => String(order._docId || order.id)));
     [...selectedOrderIds].forEach(id => { if (!availableIds.has(id)) selectedOrderIds.delete(id); });
     sortOrders(); // Enforce sort stability
-    renderOrders(currentOrders);
     updateDashboardStats(currentOrders);
+    updateOrderStatusCounts(currentOrders);
+    populateOrderSheetFilter(currentOrders);
+    applyOrderFilters();
 }
 
 function renderOrders(orders) {
@@ -245,41 +339,105 @@ function renderOrders(orders) {
         'cancelled': '<span class="status-badge" style="background:#95a5a6; color:white;">已取消</span>'
     };
 
-    tableBody.innerHTML = orders.map(order => `
-        <tr onclick="openOrderModal('${order.id}')" style="cursor:pointer;">
-            <td class="order-selection-cell" style="display:${orderSelectionMode ? 'table-cell' : 'none'};"><input type="checkbox" aria-label="選取訂單 ${order.id}" ${selectedOrderIds.has(String(order.id)) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleOrderSelection('${order.id}', this.checked)"></td>
-            <td><span class="mobile-label">訂單編號</span>#${order.id}</td>
-            <td><span class="mobile-label">紙本張數</span>${order.paperSheet || '—'}</td>
-            <td><span class="mobile-label">訂購人</span>${order.name}</td>
-            <td><span class="mobile-label">電話</span>${order.phone}</td>
+    tableBody.innerHTML = orders.map(order => {
+        const docKey = String(order._docId || order.id);
+        const safeDocKey = Store.escapeHtml(docKey);
+        const safeId = Store.escapeHtml(order.id);
+        const safeName = Store.escapeHtml(order.name);
+        const safePhone = Store.escapeHtml(order.phone || '');
+        const sheetText = order.paperSheet != null && order.paperSheet !== '' ? Store.escapeHtml(order.paperSheet) : '—';
+        const isSelected = selectedOrderIds.has(docKey);
+        return `
+        <tr data-doc-key="${safeDocKey}" class="${isSelected ? 'order-row-selected' : ''}" onclick="handleOrderRowClick('${safeDocKey}')" style="cursor:pointer;">
+            <td class="order-selection-cell" style="display:${orderSelectionMode ? 'table-cell' : 'none'};"><input type="checkbox" aria-label="選取訂單 ${safeId}" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleOrderSelection('${safeDocKey}', this.checked)"></td>
+            <td><span class="mobile-label">訂單編號</span>#${safeId}</td>
+            <td><span class="mobile-label">紙本張數</span>${sheetText}</td>
+            <td><span class="mobile-label">訂購人</span>${safeName}</td>
+            <td><span class="mobile-label">電話</span>${safePhone}</td>
             <td><span class="mobile-label">付款狀態</span>${order.paymentStatus === 'paid' ? '<span style="color:green">已付款</span>' : '<span style="color:red">未付款</span>'}</td>
             <td><span class="mobile-label">總金額</span>${Store.formatCurrency(order.totalAmount)}</td>
-            <td><span class="mobile-label">訂單狀態</span>${statusMap[order.status] || order.status}</td>
+            <td><span class="mobile-label">訂單狀態</span>${statusMap[order.status] || Store.escapeHtml(order.status)}</td>
             <td><span class="mobile-label">訂購時間</span>${Store.formatDate(order.createdAt)}</td>
             <td>
                 <span class="mobile-label">操作</span>
-                <button class="btn btn-outline" style="padding:4px 8px; font-size:0.8rem;" onclick="event.stopPropagation(); openOrderModal('${order.id}')">查看</button>
+                <button class="btn btn-outline" style="padding:4px 8px; font-size:0.8rem;" onclick="event.stopPropagation(); openOrderModal('${safeDocKey}')">查看</button>
             </td>
         </tr>
-    `).join('');
+    `;
+    }).join('');
     updateBulkSelectionUI(orders);
 }
 
+function handleOrderRowClick(orderDocId) {
+    if (orderSelectionMode) {
+        const key = String(orderDocId);
+        const shouldSelect = !selectedOrderIds.has(key);
+        toggleOrderSelection(key, shouldSelect);
+        syncOrderRowCheckboxUI(key, shouldSelect);
+        return;
+    }
+    openOrderModal(orderDocId);
+}
+
+function syncOrderRowCheckboxUI(orderDocId, checked) {
+    const key = String(orderDocId);
+    const rows = document.querySelectorAll('#orderTableBody tr');
+    rows.forEach(row => {
+        if (row.getAttribute('data-doc-key') === key) {
+            row.classList.toggle('order-row-selected', checked);
+            const cb = row.querySelector('input[type="checkbox"]');
+            if (cb) cb.checked = checked;
+        }
+    });
+}
+
 function updateBulkSelectionUI(visibleOrders = []) {
+    const isOrdersTab = document.getElementById('nav-orders')?.classList.contains('active');
+    document.body.classList.toggle('selection-mode-active', Boolean(isOrdersTab && orderSelectionMode));
+
     const count = document.getElementById('selectedOrderCount');
     if (count) count.innerText = selectedOrderIds.size;
+
+    const totalEl = document.getElementById('selectedOrderTotal');
+    if (totalEl) {
+        const selectedSum = currentOrders
+            .filter(o => selectedOrderIds.has(String(o._docId || o.id)))
+            .reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
+        totalEl.innerText = Store.formatCurrency(selectedSum);
+    }
+
+    const helperBar = document.getElementById('selectionHelperBar');
+    if (helperBar) helperBar.classList.toggle('active', orderSelectionMode);
+
     const toolbar = document.getElementById('bulkActionsToolbar');
-    if (toolbar) toolbar.style.display = orderSelectionMode && selectedOrderIds.size > 0 ? 'flex' : 'none';
+    if (toolbar) toolbar.classList.toggle('visible', Boolean(isOrdersTab && orderSelectionMode && selectedOrderIds.size > 0));
+
     const selectionHeader = document.getElementById('selectionHeaderCell');
     if (selectionHeader) selectionHeader.style.display = orderSelectionMode ? 'table-cell' : 'none';
+
     const toggleButton = document.getElementById('toggleSelectionModeBtn');
-    if (toggleButton) toggleButton.innerText = orderSelectionMode ? '取消選取' : '選取';
+    if (toggleButton) {
+        toggleButton.innerText = orderSelectionMode ? '完成' : '☑️ 選取';
+        toggleButton.className = orderSelectionMode ? 'btn btn-primary' : 'btn btn-outline';
+    }
+
+    const selectedVisible = visibleOrders.filter(order => selectedOrderIds.has(String(order._docId || order.id))).length;
+    const allVisibleSelected = visibleOrders.length > 0 && selectedVisible === visibleOrders.length;
+
     const master = document.getElementById('selectVisibleOrders');
     if (master) {
-        const selectedVisible = visibleOrders.filter(order => selectedOrderIds.has(String(order.id))).length;
-        master.checked = visibleOrders.length > 0 && selectedVisible === visibleOrders.length;
+        master.checked = allVisibleSelected;
         master.indeterminate = selectedVisible > 0 && selectedVisible < visibleOrders.length;
     }
+
+    const btnAll = document.getElementById('btnSelectAllVisible');
+    if (btnAll) {
+        btnAll.innerText = allVisibleSelected ? '取消全選' : `全選目前 (${visibleOrders.length})`;
+        btnAll.disabled = visibleOrders.length === 0;
+    }
+
+    const btnClear = document.getElementById('btnClearSelection');
+    if (btnClear) btnClear.disabled = selectedOrderIds.size === 0;
 }
 
 function toggleOrderSelectionMode() {
@@ -297,16 +455,46 @@ function exitOrderSelectionMode() {
     renderOrders(window.lastRenderedOrders || currentOrders);
 }
 
-function toggleOrderSelection(orderId, checked) {
-    if (checked) selectedOrderIds.add(String(orderId));
-    else selectedOrderIds.delete(String(orderId));
+function toggleOrderSelection(orderDocId, checked) {
+    const key = String(orderDocId);
+    if (checked) selectedOrderIds.add(key);
+    else selectedOrderIds.delete(key);
+    syncOrderRowCheckboxUI(key, checked);
     updateBulkSelectionUI(window.lastRenderedOrders || currentOrders);
 }
 
 function toggleVisibleOrders(checked) {
-    const visibleIds = new Set((window.lastRenderedOrders || []).map(order => String(order.id)));
+    const visibleIds = new Set((window.lastRenderedOrders || []).map(order => String(order._docId || order.id)));
     visibleIds.forEach(id => checked ? selectedOrderIds.add(id) : selectedOrderIds.delete(id));
     renderOrders(window.lastRenderedOrders || currentOrders);
+}
+
+function toggleAllVisibleButton() {
+    const visibleOrders = window.lastRenderedOrders || [];
+    const selectedVisible = visibleOrders.filter(order => selectedOrderIds.has(String(order._docId || order.id))).length;
+    const shouldCheck = !(visibleOrders.length > 0 && selectedVisible === visibleOrders.length);
+    toggleVisibleOrders(shouldCheck);
+}
+
+function selectOrdersByPredicate(kind) {
+    const visibleOrders = window.lastRenderedOrders || [];
+    let matched = 0;
+    selectedOrderIds.clear();
+    visibleOrders.forEach(order => {
+        const hit = kind === 'unpaid'
+            ? order.paymentStatus !== 'paid' && order.status !== 'cancelled'
+            : kind === 'processing'
+                ? order.status === 'processing' || order.status === 'new'
+                : false;
+        if (hit) {
+            selectedOrderIds.add(String(order._docId || order.id));
+            matched++;
+        }
+    });
+    renderOrders(visibleOrders);
+    if (matched === 0) {
+        alert(kind === 'unpaid' ? '目前顯示的訂單中沒有未付款項目。' : '目前顯示的訂單中沒有處理中項目。');
+    }
 }
 
 function clearOrderSelection() {
@@ -314,8 +502,9 @@ function clearOrderSelection() {
     renderOrders(window.lastRenderedOrders || currentOrders);
 }
 
-async function applyBulkOrderAction() {
-    const action = document.getElementById('bulkActionSelect').value;
+async function applyBulkOrderAction(passedAction = null) {
+    const selectEl = document.getElementById('bulkActionSelect');
+    const action = passedAction || (selectEl ? selectEl.value : '');
     const ids = [...selectedOrderIds];
     if (!action) return alert('請先選擇批次操作');
     if (!ids.length) return alert('請先勾選訂單');
@@ -323,7 +512,7 @@ async function applyBulkOrderAction() {
     const actionLabels = {
         'status:processing': '改為處理中',
         'status:confirmed': '改為已確認',
-        'status:completed': '改為已完成',
+        'status:completed': '改為已完成（並標記為已付款）',
         'status:cancelled': '改為已取消',
         'payment:paid': '標記為已付款',
         'payment:unpaid': '標記為未付款',
@@ -335,23 +524,32 @@ async function applyBulkOrderAction() {
         : `確定要將 ${ids.length} 筆訂單${actionLabels[action]}嗎？`;
     if (!confirm(promptText)) return;
 
+    const actionBtns = document.querySelectorAll('#bulkActionsToolbar .bulk-act-btn');
+    actionBtns.forEach(b => b.disabled = true);
+
     try {
         const { doc, deleteDoc } = window.firebase;
-        await Promise.all(ids.map(id => {
-            if (deleting) return deleteDoc(doc(Store.db, 'orders', id));
+        await Promise.all(ids.map(docId => {
+            if (deleting) return deleteDoc(doc(Store.db, 'orders', docId));
             const [type, value] = action.split(':');
-            return Store.updateOrder(id, type === 'status' ? { status: value } : { paymentStatus: value });
+            if (type === 'status') {
+                const payload = value === 'completed' ? { status: value, paymentStatus: 'paid' } : { status: value };
+                return Store.updateOrder(docId, payload);
+            }
+            return Store.updateOrder(docId, { paymentStatus: value });
         }));
         selectedOrderIds.clear();
         orderSelectionMode = false;
         if (deleting && Store.syncOrderCounter) await Store.syncOrderCounter();
-        document.getElementById('bulkActionSelect').value = '';
+        if (selectEl) selectEl.value = '';
         await loadOrders();
         alert(`已完成 ${ids.length} 筆訂單的批次操作`);
     } catch (error) {
         console.error('Bulk order action failed:', error);
         await loadOrders();
         alert('批次操作未能全部完成，請重新整理訂單後確認結果。');
+    } finally {
+        actionBtns.forEach(b => b.disabled = false);
     }
 }
 
@@ -395,7 +593,7 @@ function toggleSort(key) {
     }
 
     sortOrders();
-    renderOrders(currentOrders);
+    searchOrders();
 }
 
 function sortOrders() {
@@ -427,7 +625,7 @@ function sortOrders() {
 
 async function loadMenuAdmin() {
     const tableBody = document.getElementById('menuTableBody');
-    tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;">載入中...</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center;">載入中...</td></tr>';
     await Store.getProducts(); // Ensure data is loaded
     renderMenuAdmin();
 }
@@ -437,24 +635,28 @@ function renderMenuAdmin() {
     const tableBody = document.getElementById('menuTableBody');
 
     if (!products || products.length === 0) {
-        tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;">目前沒有菜色</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center;">目前沒有菜色</td></tr>';
         return;
     }
 
-    tableBody.innerHTML = products.map((p, index) => `
+    tableBody.innerHTML = products.map((p, index) => {
+        const safeDocId = Store.escapeHtml(p._id);
+        const safeName = Store.escapeHtml(p.name);
+        const safeDesc = Store.escapeHtml(p.desc || '');
+        return `
         <tr>
             <td style="font-weight:bold;">${p.id}</td>
-            <td style="font-weight:bold;">${p.name}</td>
+            <td style="font-weight:bold;">${safeName}</td>
             <td>${p.price}</td>
             <td>
                 <button class="btn btn-sm ${p.isSoldOut ? 'btn-red' : 'btn-green'}" 
                     style="padding:2px 8px; font-size:0.8rem; background:${p.isSoldOut ? '#e74c3c' : '#2ecc71'}; color:white; border:none;"
-                    onclick="toggleProductStatus('${p._id}', ${p.isSoldOut})">
+                    onclick="toggleProductStatus('${safeDocId}', ${p.isSoldOut === true})">
                     ${p.isSoldOut ? '已售完' : '上架中'}
                 </button>
             </td>
             <td style="color:#666; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                ${p.desc}
+                ${safeDesc}
             </td>
             <td>
                 <button class="btn btn-outline" style="padding:2px 8px;" 
@@ -463,11 +665,12 @@ function renderMenuAdmin() {
                     onclick="moveProduct(${index}, 1)" ${index === products.length - 1 ? 'disabled' : ''}>下移</button>
             </td>
             <td>
-                <button class="btn btn-outline" onclick="editProduct('${p._id}', ${p.id})">編輯</button>
-                <button class="btn btn-outline" style="color:red; border-color:red;" onclick="deleteProduct('${p._id}', '${p.name}')">刪除</button>
+                <button class="btn btn-outline" onclick="editProduct('${safeDocId}', ${p.id})">編輯</button>
+                <button class="btn btn-outline" style="color:red; border-color:red;" onclick="deleteProductById('${safeDocId}')">刪除</button>
             </td>
         </tr>
-    `).join('');
+    `;
+    }).join('');
 }
 
 async function moveProduct(index, direction) {
@@ -519,54 +722,6 @@ async function renumberAllProducts(msgProducts) {
     } finally {
         const btns = document.querySelectorAll('.btn');
         btns.forEach(b => b.disabled = false);
-    }
-}
-
-function closeBatchModal() {
-    document.getElementById('batchModal').style.display = 'none';
-    document.getElementById('batchInput').value = '';
-}
-
-async function saveBatch() {
-    const input = document.getElementById('batchInput').value.trim();
-    if (!input) return;
-
-    const lines = input.split('\n');
-    let successCount = 0;
-
-    if (!confirm(`確定要匯入 ${lines.length} 筆資料嗎？`)) return;
-
-    // Show loading state
-    const btn = document.querySelector('#batchModal .btn-primary');
-    const originalText = btn.innerText;
-    btn.innerText = '匯入中...';
-    btn.disabled = true;
-
-    try {
-        for (const line of lines) {
-            // Expected format: Name, Price, Desc
-            // Allow comma or tab separation
-            const parts = line.split(/[,，\t]/);
-            if (parts.length >= 2) {
-                const name = parts[0].trim();
-                const price = Number(parts[1].trim().replace(/[^0-9]/g, ''));
-                const desc = parts[2] ? parts[2].trim() : '';
-
-                if (name && price) {
-                    await Store.addProduct({ name, price, desc });
-                    successCount++;
-                }
-            }
-        }
-        alert(`成功匯入 ${successCount} 筆資料。`);
-        closeBatchModal();
-        loadMenuAdmin();
-    } catch (e) {
-        console.error(e);
-        alert('匯入過程發生錯誤');
-    } finally {
-        btn.innerText = originalText;
-        btn.disabled = false;
     }
 }
 
@@ -669,25 +824,40 @@ async function saveProduct(e) {
     e.preventDefault();
     const docId = document.getElementById('pId').value;
     const data = {
-        name: document.getElementById('pName').value,
+        name: document.getElementById('pName').value.trim(),
         price: Number(document.getElementById('pPrice').value),
-        desc: document.getElementById('pDesc').value
+        desc: document.getElementById('pDesc').value.trim()
     };
 
-    if (docId) {
-        await Store.updateProduct(docId, data);
-    } else {
-        await Store.addProduct(data);
+    try {
+        if (docId) {
+            await Store.updateProduct(docId, data);
+        } else {
+            await Store.addProduct(data);
+        }
+        closeProductModal();
+        loadMenuAdmin(); // Refresh
+    } catch (err) {
+        console.error('Save Product Error:', err);
+        alert('儲存菜色失敗：' + (err.message || '請稍後再試'));
     }
+}
 
-    closeProductModal();
-    loadMenuAdmin(); // Refresh
+async function deleteProductById(docId) {
+    const product = (Store.products || []).find(p => p._id === docId);
+    const name = product ? product.name : '此菜色';
+    await deleteProduct(docId, name);
 }
 
 async function deleteProduct(docId, name) {
     if (confirm(`確定要刪除 ${name} 嗎？`)) {
-        await Store.deleteProduct(docId);
-        loadMenuAdmin();
+        try {
+            await Store.deleteProduct(docId);
+            loadMenuAdmin();
+        } catch (err) {
+            console.error('Delete Product Error:', err);
+            alert('刪除菜色失敗：' + (err.message || '請稍後再試'));
+        }
     }
 }
 
@@ -695,22 +865,22 @@ async function deleteProduct(docId, name) {
 var curModalOrderId = null;
 var currentOrderData = null;
 
-function openOrderModal(orderId) {
-    const order = currentOrders.find(o => o.id == orderId || o.id === orderId); // Loose check
+function openOrderModal(orderKey) {
+    const order = currentOrders.find(o => (o._docId || o.id) == orderKey || o.id == orderKey);
     if (!order) return;
 
-    curModalOrderId = orderId;
+    curModalOrderId = order._docId || order.id;
     currentOrderData = order;
 
     const modal = document.getElementById('orderModal');
     document.getElementById('modalId').innerText = '#' + order.id;
     document.getElementById('modalName').innerText = order.name;
     const paperSheetEl = document.getElementById('modalPaperSheet');
-    if (paperSheetEl) paperSheetEl.innerText = order.paperSheet || '未填寫';
-    document.getElementById('modalPhone').innerText = order.phone;
+    if (paperSheetEl) paperSheetEl.innerText = order.paperSheet != null && order.paperSheet !== '' ? order.paperSheet : '未填寫';
+    document.getElementById('modalPhone').innerText = order.phone || '';
 
     // Calculate and set total count
-    const totalQty = order.items.reduce((sum, item) => sum + item.quantity, 0);
+    const totalQty = (order.items || []).reduce((sum, item) => sum + item.quantity, 0);
     const countEl = document.getElementById('modalCount');
     if (countEl) countEl.innerText = totalQty + " 件";
 
@@ -722,7 +892,6 @@ function openOrderModal(orderId) {
         } else {
             payStatusEl.innerHTML = '<span style="color:red">未付款</span>';
         }
-
     }
 
     // Set Note
@@ -740,19 +909,17 @@ function openOrderModal(orderId) {
     };
 
     // Sort items by CURRENT Menu ID
-    const sortedItems = [...order.items].sort((a, b) => {
+    const sortedItems = [...(order.items || [])].sort((a, b) => {
         return (getRealId(a) || 0) - (getRealId(b) || 0);
     });
 
-    const itemsHtml = sortedItems.map((i, index) => {
-        // const realId = getRealId(i);
-        return `
+    const itemsHtml = sortedItems.map((i, index) => `
         <div style="display:flex; justify-content:space-between; margin-bottom:5px; border-bottom:1px dashed #eee; padding-bottom:5px;">
             <span style="font-weight:bold;">${index + 1}.</span>
-            <span style="flex:1; margin-left:5px;">${i.name} x ${i.quantity}</span>
+            <span style="flex:1; margin-left:5px;">${Store.escapeHtml(i.name)} x ${i.quantity}</span>
             <span>$${i.price * i.quantity}</span>
         </div>
-    `}).join('');
+    `).join('');
 
     document.getElementById('modalItems').innerHTML = itemsHtml;
     document.getElementById('modalTotal').innerText = Store.formatCurrency(order.totalAmount);
@@ -909,12 +1076,19 @@ function getKitchenStats(products, orders) {
     return { total, sheets: orderedSheets };
 }
 
-function kitchenTableRows(products, itemMap) {
-    return products.map((product, index) => {
+function kitchenTableRows(products, itemMap, qtyClass = '') {
+    const matchedNames = new Set();
+    const qtyStyle = qtyClass ? `class="${qtyClass}"` : 'style="font-weight:bold; font-size:1.2rem;"';
+    const menuRows = products.map((product, index) => {
+        matchedNames.add(product.name);
         const qty = itemMap[product.name] || 0;
         if (!qty) return '';
-        return `<tr><td>${index + 1}. ${product.name}</td><td style="font-weight:bold; font-size:1.2rem;">${qty}</td></tr>`;
-    }).join('');
+        return `<tr><td>${index + 1}. ${Store.escapeHtml(product.name)}</td><td ${qtyStyle}>${qty}</td></tr>`;
+    });
+    const extraRows = Object.entries(itemMap)
+        .filter(([name, qty]) => !matchedNames.has(name) && qty > 0)
+        .map(([name, qty]) => `<tr><td>${Store.escapeHtml(name)} <span style="color:#888; font-size:0.85em;">（已下架／已改名）</span></td><td ${qtyStyle}>${qty}</td></tr>`);
+    return menuRows.concat(extraRows).join('');
 }
 
 let kitchenSheetTabs = [];
@@ -923,25 +1097,69 @@ let activeKitchenSheetTab = 0;
 function renderKitchenSheetTabs() {
     const container = document.getElementById('kitchenSheetStats');
     if (!container) return;
-    const tabButtons = kitchenSheetTabs.map((tab, index) => `
-        <button type="button" class="btn ${index === activeKitchenSheetTab ? 'btn-primary' : 'btn-outline'}"
-            style="white-space:nowrap;" onclick="selectKitchenSheetTab(${index})">${tab.label}</button>
-    `).join('');
-    const selected = kitchenSheetTabs[activeKitchenSheetTab];
+
+    const totalTab = kitchenSheetTabs[0];
+    const sheetTabs = kitchenSheetTabs.slice(1);
+    const hasSheets = sheetTabs.length > 0;
+    const isTotalActive = activeKitchenSheetTab === 0;
+    const selected = kitchenSheetTabs[activeKitchenSheetTab] || totalTab;
+    const itemMap = selected ? selected.itemMap : {};
+    const entries = Object.values(itemMap).filter(qty => qty > 0);
+    const dishCount = entries.length;
+    const qtySum = entries.reduce((sum, qty) => sum + qty, 0);
     const rows = selected ? kitchenTableRows(selected.products, selected.itemMap) : '';
-    container.innerHTML = `<div role="tablist" aria-label="廚房統計分頁" style="display:flex; gap:8px; overflow-x:auto; padding:2px 0 12px;">${tabButtons}</div>
-        <div role="tabpanel"><h4 style="margin:8px 0 12px;">${selected ? selected.label : ''} 備料統計</h4>
-        <table><thead><tr><th>菜色名稱</th><th>數量</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="2">目前沒有統計資料</td></tr>'}</tbody></table></div>`;
+
+    const optionsHtml = sheetTabs.map((tab, i) => {
+        const tabIdx = i + 1;
+        return `<option value="${tabIdx}" ${tabIdx === activeKitchenSheetTab ? 'selected' : ''}>${Store.escapeHtml(tab.label)}</option>`;
+    }).join('');
+
+    const pagerHtml = hasSheets ? `
+        <span class="kitchen-nav-divider"></span>
+        <div class="kitchen-sheet-pager">
+            <button type="button" class="btn btn-outline" style="padding:7px 12px;" onclick="stepKitchenSheetTab(-1)" ${activeKitchenSheetTab <= 1 ? 'disabled' : ''}>← 上一張</button>
+            <select class="form-input kitchen-sheet-select" aria-label="選擇紙本張數" onchange="selectKitchenSheetTab(Number(this.value))">
+                <option value="0" ${isTotalActive ? 'selected' : ''}>選擇單張...</option>
+                ${optionsHtml}
+            </select>
+            <button type="button" class="btn btn-outline" style="padding:7px 12px;" onclick="stepKitchenSheetTab(1)" ${activeKitchenSheetTab >= kitchenSheetTabs.length - 1 ? 'disabled' : ''}>下一張 →</button>
+        </div>
+    ` : '';
+
+    container.innerHTML = `
+        <div class="kitchen-nav" role="navigation" aria-label="廚房統計切換">
+            <button type="button" class="btn ${isTotalActive ? 'btn-primary' : 'btn-outline'}" onclick="selectKitchenSheetTab(0)">📊 總計</button>
+            ${pagerHtml}
+            <span class="kitchen-summary-meta">共 ${dishCount} 道品項、${qtySum} 份</span>
+        </div>
+        <div style="padding: 18px 20px 10px;">
+            <h4 style="margin:0 0 12px; color:#334155;">${selected ? Store.escapeHtml(selected.label) : ''} 備料統計</h4>
+            <table><thead><tr><th>菜色名稱</th><th>數量</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="2" style="text-align:center; color:#64748b;">目前沒有統計資料</td></tr>'}</tbody></table>
+        </div>`;
 }
 
 function selectKitchenSheetTab(index) {
-    activeKitchenSheetTab = index;
+    if (!Number.isInteger(index)) return;
+    activeKitchenSheetTab = Math.max(0, Math.min(index, kitchenSheetTabs.length - 1));
     renderKitchenSheetTabs();
 }
 
+function stepKitchenSheetTab(delta) {
+    if (kitchenSheetTabs.length <= 1) return;
+    if (activeKitchenSheetTab === 0) {
+        selectKitchenSheetTab(delta > 0 ? 1 : kitchenSheetTabs.length - 1);
+        return;
+    }
+    selectKitchenSheetTab(activeKitchenSheetTab + delta);
+}
+
 async function loadStats() {
-    const products = await Store.getProducts();
+    const [products, orders] = await Promise.all([
+        Store.getProducts(),
+        Store.getOrders(Store.currentYear)
+    ]);
+    currentOrders = orders;
     const oldKitchenTable = document.getElementById('kitchenTableBody')?.closest('table');
     if (oldKitchenTable) oldKitchenTable.style.display = 'none';
     const { total, sheets } = getKitchenStats(products, currentOrders);
@@ -958,9 +1176,13 @@ async function loadStats() {
 }
 
 async function printStats() {
-    const products = await Store.getProducts();
+    const [products, orders] = await Promise.all([
+        Store.getProducts(),
+        Store.getOrders(Store.currentYear)
+    ]);
+    currentOrders = orders;
     const { total, sheets } = getKitchenStats(products, currentOrders);
-    const hasData = products.some(p => (total[p.name] || 0) > 0);
+    const hasData = Object.values(total).some(qty => qty > 0);
 
     if (!hasData) {
         alert('目前沒有統計資料可列印');
@@ -976,14 +1198,10 @@ async function printStats() {
         return;
     }
 
-    const rowsFor = itemMap => products.map((p, index) => {
-        const qty = itemMap[p.name] || 0;
-        return qty ? `<tr><td>${index + 1}. ${p.name}</td><td class="qty">${qty}</td></tr>` : '';
-    }).join('');
-    const totalSection = `<section><h3>全部紙本－總備料數</h3><table><thead><tr><th>菜色名稱</th><th class="qty">數量</th></tr></thead><tbody>${rowsFor(total)}</tbody></table></section>`;
+    const totalSection = `<section><h3>${Store.currentYear} 年 全部紙本－總備料數</h3><table><thead><tr><th>菜色名稱</th><th class="qty">數量</th></tr></thead><tbody>${kitchenTableRows(products, total, 'qty')}</tbody></table></section>`;
     const sheetSections = sheets.map(([sheet, itemMap]) => {
         const title = sheet === '未填紙本張數' ? sheet : `第 ${sheet} 張`;
-        return `<section><h3>${title} 備料統計</h3><table><thead><tr><th>菜色名稱</th><th class="qty">數量</th></tr></thead><tbody>${rowsFor(itemMap) || '<tr><td colspan="2">無菜色</td></tr>'}</tbody></table></section>`;
+        return `<section><h3>${Store.escapeHtml(title)} 備料統計</h3><table><thead><tr><th>菜色名稱</th><th class="qty">數量</th></tr></thead><tbody>${kitchenTableRows(products, itemMap, 'qty') || '<tr><td colspan="2">無菜色</td></tr>'}</tbody></table></section>`;
     }).join('');
 
     // 3. Write Clean HTML
@@ -1034,13 +1252,28 @@ async function loadSystemSettings() {
     const btn = document.getElementById('btnToggleOrdering');
     const txt = document.getElementById('orderingStatusText');
     const deadlineInput = document.getElementById('deadlineTextInput');
+    const deadlineYearLabel = document.getElementById('deadlineYearLabel');
+    const orderingYearSelect = document.getElementById('orderingYearSelect');
+    const orderingYearBadge = document.getElementById('orderingYearBadge');
 
     btn.innerText = '讀取中...';
     btn.className = 'btn btn-outline';
     btn.disabled = true;
 
     try {
-        const yearSettings = await Store.getYearSettings();
+        const years = await Store.getAvailableYears();
+        if (orderingYearSelect) {
+            orderingYearSelect.innerHTML = years.map(y => `<option value="${y}">${y} 年</option>`).join('');
+            orderingYearSelect.value = String(Store.orderingYear);
+        }
+        if (orderingYearBadge) {
+            orderingYearBadge.innerText = `目前訂購頁面固定顯示：${Store.orderingYear} 年`;
+        }
+        if (deadlineYearLabel) {
+            deadlineYearLabel.innerText = `${Store.currentYear} 年 `;
+        }
+
+        const yearSettings = await Store.getYearSettings(Store.currentYear);
         if (deadlineInput) deadlineInput.value = yearSettings.deadlineText;
         const settings = await Store.getSystemSettings();
         const isOpen = settings.isOrderingOpen;
@@ -1066,6 +1299,28 @@ async function loadSystemSettings() {
     } catch (e) {
         console.error(e);
         btn.innerText = '讀取失敗';
+    }
+}
+
+async function saveOrderingYear() {
+    const select = document.getElementById('orderingYearSelect');
+    const year = Number(select && select.value);
+    if (!Number.isInteger(year)) {
+        alert('請選擇有效的年份');
+        return;
+    }
+    if (!confirm(`確定要將前台訂購頁面固定為 ${year} 年嗎？\n\n儲存後，訂購頁面會顯示 ${year} 年的菜單與截止日，新訂單也會記入 ${year} 年。`)) {
+        return;
+    }
+    try {
+        await Store.setOrderingYear(year);
+        const badge = document.getElementById('orderingYearBadge');
+        if (badge) badge.innerText = `目前訂購頁面固定顯示：${Store.orderingYear} 年`;
+        updateHeaderOrderingYearBadge();
+        alert(`已將訂購頁面固定為 ${year} 年！`);
+    } catch (error) {
+        console.error('Save Ordering Year Error:', error);
+        alert('儲存訂購年度失敗：' + (error.message || '請檢查網路連線後重試。'));
     }
 }
 
@@ -1111,6 +1366,12 @@ async function toggleOrderingStatus() {
     }
 }
 
+function csvCell(value) {
+    const str = String(value ?? '');
+    if (/[",\r\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+    return str;
+}
+
 async function exportToExcel() {
     const orders = await Store.getOrders();
     const products = await Store.getProducts(); // Get full product list for headers
@@ -1120,42 +1381,36 @@ async function exportToExcel() {
         return;
     }
 
-    // 1. Build Headers
-    // Base headers
+    // 1. Build Headers (include any renamed/deleted items found in orders)
     let headers = ['訂單編號', '紙本張數', '訂購人', '電話', '備註'];
-    // Product headers (dynamic columns)
-    const productNames = products.map(p => p.name);
+    const productNameSet = new Set(products.map(p => p.name));
+    orders.forEach(o => (o.items || []).forEach(i => { if (i && i.name) productNameSet.add(i.name); }));
+    const productNames = [...productNameSet];
     headers = headers.concat(productNames);
-    // End headers
     headers = headers.concat(['付款狀態', '總金額', '狀態', '訂購時間']);
 
-    let csvContent = headers.join(',') + "\n";
+    let csvContent = headers.map(csvCell).join(',') + "\n";
 
     // 2. Build Rows
     orders.forEach(o => {
-        // Create an item map for quick lookup: { "佛跳牆": 2, "年糕": 1 }
         const itemMap = {};
         if (o.items && Array.isArray(o.items)) {
             o.items.forEach(i => {
-                itemMap[i.name] = i.quantity;
+                itemMap[i.name] = (itemMap[i.name] || 0) + (Number(i.quantity) || 0);
             });
         }
 
-        const note = (o.note || '').replace(/"/g, '""');
-
         let row = [
             `#${o.id}`,
-            o.paperSheet || '',
-            o.name,
-            `'${o.phone}`, // Force string
-            `"${note}"`
+            o.paperSheet ?? '',
+            o.name || '',
+            `'${o.phone || ''}`, // Force string
+            o.note || ''
         ];
 
         // Fill product columns
         productNames.forEach(pName => {
             const qty = itemMap[pName] || 0;
-            // Leave empty if 0 for cleaner look, or '0' if preferred. Let's use qty or empty string.
-            // Logic: if qty > 0 show qty, else empty string (cleaner for sparse matrix)
             row.push(qty > 0 ? qty : '');
         });
 
@@ -1163,6 +1418,7 @@ async function exportToExcel() {
             'processing': '處理中',
             'confirmed': '已確認',
             'completed': '已完成',
+            'cancelled': '已取消',
             'new': '新訂單',
             'unpaid': '未付款'
         };
@@ -1174,7 +1430,7 @@ async function exportToExcel() {
         row.push(statusText);
         row.push(Store.formatDate(o.createdAt));
 
-        csvContent += row.join(',') + "\n";
+        csvContent += row.map(csvCell).join(',') + "\n";
     });
 
     // Add BOM for Excel Chinese support
@@ -1183,19 +1439,26 @@ async function exportToExcel() {
     const url = URL.createObjectURL(blob);
 
     link.setAttribute("href", url);
-    link.setAttribute("download", `合誼年菜_訂單報表_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `合誼年菜_${Store.currentYear}年_訂單報表_${new Date().toISOString().slice(0, 10)}.csv`);
     link.style.visibility = 'hidden';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
 }
 
 async function downloadBackup() {
-    const orders = await Store.getOrders();
-    const products = await Store.getProducts();
+    const [orders, products, yearsConfig] = await Promise.all([
+        Store.getOrders('all'),
+        Store.getAllProducts(),
+        Store.getYearsConfig()
+    ]);
 
     const data = {
+        backupVersion: 2,
+        scope: 'all-years',
         timestamp: new Date().toISOString(),
+        yearsConfig: yearsConfig,
         products: products,
         orders: orders
     };
@@ -1205,47 +1468,55 @@ async function downloadBackup() {
     const url = URL.createObjectURL(blob);
 
     link.setAttribute("href", url);
-    link.setAttribute("download", `li_family_backup_${new Date().toISOString().slice(0, 10)}.json`);
+    link.setAttribute("download", `li_family_backup_all_${new Date().toISOString().slice(0, 10)}.json`);
     link.click();
+    URL.revokeObjectURL(url);
 }
 
-// Restore function - True Restore
+// Restore function - Safe for both full multi-year backups and legacy single-year backups
 async function restoreBackup(input) {
     const file = input.files[0];
     if (!file) return;
-
-    if (!confirm('⚠️【嚴重警告】⚠️\n\n這將會「完全清除」現有的所有菜色與訂單，並還原成備份檔的狀態！\n\n此動作無法復原，確定要繼續嗎？')) {
-        input.value = ''; // Reset
-        return;
-    }
 
     const reader = new FileReader();
     reader.onload = async (e) => {
         try {
             const data = JSON.parse(e.target.result);
+            const isFullBackup = data.scope === 'all-years';
+            const targetYear = Number(data.year || Store.legacyYear);
+
+            const warnMsg = isFullBackup
+                ? '⚠️【嚴重警告】⚠️\n\n這份是「全年度備份」，還原會清空所有年度的現有菜色與訂單，並恢復成備份檔的狀態！\n\n此動作無法復原，確定要繼續嗎？'
+                : `⚠️【注意】⚠️\n\n這份是舊版「單年度備份」，只會清空並還原 ${targetYear} 年的菜色與訂單（其他年度資料會保留）。\n\n確定要繼續嗎？`;
+
+            if (!confirm(warnMsg)) {
+                input.value = '';
+                return;
+            }
+
             const { getDocs, collection, deleteDoc, doc, setDoc, addDoc } = window.firebase;
 
-            // Helper to clear collection
-            const clearCollection = async (path) => {
+            const clearCollection = async (path, filterFn = null) => {
                 const snapshot = await getDocs(collection(Store.db, path));
-                const deletePromises = snapshot.docs.map(d => deleteDoc(doc(Store.db, path, d.id)));
+                const docsToDelete = filterFn ? snapshot.docs.filter(filterFn) : snapshot.docs;
+                const deletePromises = docsToDelete.map(d => deleteDoc(doc(Store.db, path, d.id)));
                 await Promise.all(deletePromises);
             };
 
-            // 1. Clear Existing Data
+            const matchesYear = d => Number(d.data().year || Store.legacyYear) === targetYear;
+
+            // 1. Clear Existing Data (all years only for full backups)
             console.log("Clearing products...");
-            await clearCollection('products');
+            await clearCollection('products', isFullBackup ? null : matchesYear);
             console.log("Clearing orders...");
-            await clearCollection('orders');
-            // Check if settings need reset? Maybe not.
+            await clearCollection('orders', isFullBackup ? null : matchesYear);
 
             // 2. Restore Products
             if (data.products && Array.isArray(data.products)) {
                 let pCount = 0;
                 for (const p of data.products) {
-                    // We can use addDoc, but we want to maintain the 'id' (sequence) field
-                    // Firestore auto-id is fine for the doc key, as long as 'id' field is correct.
                     const { _id, ...pData } = p;
+                    if (!isFullBackup && !pData.year) pData.year = targetYear;
                     await addDoc(collection(Store.db, "products"), pData);
                     pCount++;
                 }
@@ -1255,31 +1526,25 @@ async function restoreBackup(input) {
             // 3. Restore Orders
             if (data.orders && Array.isArray(data.orders)) {
                 let oCount = 0;
-                let maxId = 0;
-
                 for (const o of data.orders) {
-                    // CRITICAL: Use setDoc with the ORIGINAL ID (e.g., "A1")
-                    const { _id, ...oData } = o; // Exclude firestore internal _id if present
-
-                    if (o.id) {
-                        await setDoc(doc(Store.db, "orders", o.id), oData);
-
-                        // Track max ID for counter
-                        const num = parseInt(o.id.replace(/\D/g, '')) || 0;
-                        if (num > maxId) maxId = num;
+                    const { _docId, _id, ...oData } = o;
+                    if (!isFullBackup && !oData.year) oData.year = targetYear;
+                    if (oData.id) {
+                        const docId = _docId || Store.getOrderDocId(oData.id, oData.year || Store.legacyYear);
+                        await setDoc(doc(Store.db, "orders", docId), oData);
                     } else {
-                        // Fallback for weird data
                         await addDoc(collection(Store.db, "orders"), oData);
                     }
                     oCount++;
                 }
                 console.log(`Restored ${oCount} orders`);
-
-                // 4. Restore Counter
-                if (maxId > 0) {
-                    await setDoc(doc(Store.db, "settings", "orderCounter"), { current: maxId }, { merge: true });
-                }
             }
+
+            // 4. Restore Years Config (full backups only) & sync order counter
+            if (isFullBackup && data.yearsConfig) {
+                await setDoc(doc(Store.db, "settings", "years"), data.yearsConfig);
+            }
+            if (Store.syncOrderCounter) await Store.syncOrderCounter();
 
             alert('✅ 資料還原成功！已恢復到備份狀態。');
             location.reload();
@@ -1287,13 +1552,11 @@ async function restoreBackup(input) {
         } catch (err) {
             console.error("Restore Error:", err);
             alert('❌ 還原失敗：' + err.message);
+        } finally {
+            input.value = '';
         }
     };
     reader.readAsText(file);
-}
-// Mobile Toggle Logic
-function toggleSidebar() {
-    document.querySelector('.sidebar').classList.toggle('active');
 }
 window.toggleSidebar = toggleSidebar;
 
@@ -1304,16 +1567,16 @@ async function editCurrentOrder() {
     const container = document.getElementById('modalItems');
 
     // 0. Toggle ID/Name/Phone to Edit Mode
-    document.getElementById('modalId').innerHTML = `<input type="text" id="edit-id" value="${currentOrderData.id}" style="width:140px; font-size:1.2rem; font-weight:bold; padding:5px; border:1px solid #ddd; border-radius:4px;">`;
-    document.getElementById('modalName').innerHTML = `<input type="text" id="edit-name" value="${currentOrderData.name || ''}" style="width:100%; box-sizing:border-box; padding:5px; border:1px solid #ddd; border-radius:4px;">`;
-    document.getElementById('modalPaperSheet').innerHTML = `<input type="number" id="edit-paper-sheet" min="1" step="1" value="${currentOrderData.paperSheet || ''}" style="width:100%; box-sizing:border-box; padding:5px; border:1px solid #ddd; border-radius:4px;">`;
-    document.getElementById('modalPhone').innerHTML = `<input type="text" id="edit-phone" value="${currentOrderData.phone || ''}" style="width:100%; box-sizing:border-box; padding:5px; border:1px solid #ddd; border-radius:4px;">`;
+    document.getElementById('modalId').innerHTML = `<input type="text" id="edit-id" value="${Store.escapeHtml(currentOrderData.id)}" style="width:140px; font-size:1.2rem; font-weight:bold; padding:5px; border:1px solid #ddd; border-radius:4px;">`;
+    document.getElementById('modalName').innerHTML = `<input type="text" id="edit-name" value="${Store.escapeHtml(currentOrderData.name || '')}" style="width:100%; box-sizing:border-box; padding:5px; border:1px solid #ddd; border-radius:4px;">`;
+    document.getElementById('modalPaperSheet').innerHTML = `<input type="number" id="edit-paper-sheet" min="1" step="1" value="${Store.escapeHtml(currentOrderData.paperSheet ?? '')}" style="width:100%; box-sizing:border-box; padding:5px; border:1px solid #ddd; border-radius:4px;">`;
+    document.getElementById('modalPhone').innerHTML = `<input type="text" id="edit-phone" value="${Store.escapeHtml(currentOrderData.phone || '')}" style="width:100%; box-sizing:border-box; padding:5px; border:1px solid #ddd; border-radius:4px;">`;
 
     // 1. Render existing items
     const itemsHtml = currentOrderData.items.map((item, index) => `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid #eee; padding-bottom:10px;">
             <div style="flex:1;">
-                <div style="font-weight:bold;">${item.name}</div>
+                <div style="font-weight:bold;">${Store.escapeHtml(item.name)}</div>
                 <div style="font-size:0.9rem; color:#666;">$${item.price}</div>
             </div>
             <div style="display:flex; align-items:center; gap:5px;">
@@ -1326,11 +1589,10 @@ async function editCurrentOrder() {
     `).join('');
 
     // 2. Render Add Item Section
-    // Get products for dropdown
     const products = Store.products || [];
-    const options = products.map(p => `<option value="${p._id}">${p.name} ($${p.price})</option>`).join('');
+    const options = products.map(p => `<option value="${Store.escapeHtml(p._id)}">${Store.escapeHtml(p.name)} ($${p.price})</option>`).join('');
 
-    const addSectionHtml = `
+    const addSectionHtml = products.length > 0 ? `
         <div style="margin-top:15px; padding-top:15px; border-top:2px dashed #eee;">
             <div style="display:flex; gap:10px;">
                 <select id="newItemSelect" style="flex:1; padding:8px; border:1px solid #ddd; border-radius:4px;">
@@ -1339,12 +1601,12 @@ async function editCurrentOrder() {
                 <button type="button" class="btn btn-sm" style="background:#2ecc71; color:white;" onclick="addNewItemToEdit()">＋ 新增</button>
             </div>
         </div>
-    `;
+    ` : '';
 
     const noteHtml = `
         <div style="margin-top:10px; padding-top:10px; border-top:1px solid #eee;">
             <label style="font-weight:bold; display:block; margin-bottom:5px;">訂單備註</label>
-            <textarea id="edit-note" style="width:100%; height:60px; padding:8px; border:1px solid #ddd; border-radius:4px; resize:none;">${currentOrderData.note || ''}</textarea>
+            <textarea id="edit-note" style="width:100%; height:60px; padding:8px; border:1px solid #ddd; border-radius:4px; resize:none;">${Store.escapeHtml(currentOrderData.note || '')}</textarea>
         </div>
     `;
 
@@ -1433,8 +1695,12 @@ async function saveEditedOrder() {
     const newPhone = phoneInput ? phoneInput.value.trim() : currentOrderData.phone;
 
     const paperSheetInput = document.getElementById('edit-paper-sheet');
-    const paperSheetValue = paperSheetInput ? paperSheetInput.value.trim() : currentOrderData.paperSheet;
+    const paperSheetValue = paperSheetInput ? paperSheetInput.value.trim() : String(currentOrderData.paperSheet ?? '');
     const newPaperSheet = paperSheetValue === '' ? null : Number(paperSheetValue);
+    if (newPaperSheet !== null && (!Number.isInteger(newPaperSheet) || newPaperSheet < 1)) {
+        alert("紙本張數請輸入大於 0 的整數，或留空。");
+        return;
+    }
 
     // Get New ID
     const idInput = document.getElementById('edit-id');
@@ -1444,6 +1710,8 @@ async function saveEditedOrder() {
         alert("訂單編號不能為空！");
         return;
     }
+
+    const oldDocId = currentOrderData._docId || currentOrderData.id;
 
     try {
         const updateData = {
@@ -1455,19 +1723,23 @@ async function saveEditedOrder() {
             paperSheet: newPaperSheet
         };
 
+        let targetDocId = oldDocId;
+
         if (newId !== currentOrderData.id) {
             // ID Changed: Use Change Order ID Transaction
             if (confirm(`確定要修改訂單編號嗎？\n原編號：${currentOrderData.id}\n新編號：${newId}\n(注意：這會視為建立新訂單並刪除舊訂單)`)) {
-                await Store.changeOrderId(currentOrderData.id, newId, { ...currentOrderData, ...updateData });
+                targetDocId = await Store.changeOrderId(oldDocId, newId, { ...currentOrderData, ...updateData });
 
-                // IMPORTANT: Update local currentOrderData.id so subsequent reloads work
+                // IMPORTANT: Update local IDs so subsequent reloads work
                 currentOrderData.id = newId;
+                currentOrderData._docId = targetDocId;
+                curModalOrderId = targetDocId;
             } else {
                 return; // Cancel save if rejected
             }
         } else {
             // ID Not Changed: Regular Update
-            await Store.updateOrder(currentOrderData.id, updateData);
+            await Store.updateOrder(oldDocId, updateData);
         }
 
         alert('訂單更新成功！');
@@ -1476,7 +1748,7 @@ async function saveEditedOrder() {
         await loadOrders();
 
         // Refresh modal view (Exit edit mode, show updated info)
-        openOrderModal(currentOrderData.id);
+        openOrderModal(targetDocId);
 
     } catch (e) {
         console.error(e);

@@ -61,7 +61,7 @@ async function renderMenu() {
     const products = await Store.getProducts();
 
     if (products.length === 0) {
-        menuGrid.innerHTML = '<p style="text-align:center; width:100%;">載入菜單失敗，請檢查網路連線或稍後再試。</p>';
+        menuGrid.innerHTML = `<p style="text-align:center; width:100%; color:#666;">${Store.currentYear} 年度目前尚未新增菜色。</p>`;
         return;
     }
 
@@ -72,19 +72,22 @@ async function renderMenu() {
         let btnText = '加入購物車';
         if (!isSystemOpen) btnText = '已截止';
         else if (isSoldOut) btnText = '已售完';
+        const safeName = Store.escapeHtml(dish.name);
+        const safeDesc = Store.escapeHtml(dish.desc);
+        const safeId = Store.escapeHtml(dish.id);
 
         return `
         <div class="dish-card ${isDisabled ? 'sold-out' : ''}">
             <div class="dish-info">
                 <h3 class="dish-title">
-                    ${index + 1}. ${dish.name}
+                    ${index + 1}. ${safeName}
                     ${isDisabled ? `<span style="font-size:0.8rem; color:#e74c3c; margin-left:5px;">(${btnText})</span>` : ''}
                 </h3>
-                <p class="dish-desc">${dish.desc}</p>
+                <p class="dish-desc">${safeDesc}</p>
                 <div class="dish-meta">
                     <span class="dish-price">${Store.formatCurrency(dish.price)}</span>
                     <button class="btn btn-outline" 
-                        ${isDisabled ? 'disabled style="border-color:#ccc; color:#999; cursor:not-allowed;"' : `onclick="openQtyModal('${dish.id}', '${dish.name}', ${dish.price})"`}>
+                        ${isDisabled ? 'disabled style="border-color:#ccc; color:#999; cursor:not-allowed;"' : `onclick="openQtyModalById('${safeId}')"`}>
                         ${btnText}
                     </button>
                 </div>
@@ -94,6 +97,12 @@ async function renderMenu() {
 }
 
 // Qty Modal Logic
+function openQtyModalById(id) {
+    const dish = (Store.products || []).find(p => String(p.id) === String(id));
+    if (!dish) return;
+    openQtyModal(dish.id, dish.name, dish.price);
+}
+
 function openQtyModal(id, name, price) {
     if (!isSystemOpen) return alert('很抱歉，訂購已截止。');
     curSelectId = id;
@@ -187,15 +196,15 @@ function updateCartUI() {
         return `
             <div class="cart-item">
                 <div style="flex:1;">
-                    <div style="font-weight: 700;">${item.name}</div>
+                    <div style="font-weight: 700;">${Store.escapeHtml(item.name)}</div>
                     <div style="font-size: 0.9rem; color: #666;">
                         ${Store.formatCurrency(item.price)}
                     </div>
                 </div>
                 <div class="cart-controls" style="display:flex; align-items:center; gap:8px;">
-                    <button onclick="changeQty(${item.id}, -1)">-</button>
+                    <button onclick="changeQty('${Store.escapeHtml(item.id)}', -1)">-</button>
                     <span>${item.quantity}</span>
-                    <button onclick="changeQty(${item.id}, 1)">+</button>
+                    <button onclick="changeQty('${Store.escapeHtml(item.id)}', 1)">+</button>
                 </div>
             </div>
         `;
@@ -204,29 +213,8 @@ function updateCartUI() {
     cartTotalEl.innerText = Store.formatCurrency(total);
 }
 
-// Security State
-let captchaAnswers = {
-    checkout: 0,
-    inquiry: 0
-};
-
-function initCaptcha(type) {
-    const num1 = Math.floor(Math.random() * 9) + 1; // 1-9
-    const num2 = Math.floor(Math.random() * 9) + 1; // 1-9
-    const sum = num1 + num2;
-
-    captchaAnswers[type] = sum;
-
-    const el = document.getElementById(`${type}CaptchaQuestion`);
-    if (el) el.innerText = `${num1} + ${num2}`;
-
-    const input = document.getElementById(`${type}CaptchaAnswer`);
-    if (input) input.value = ''; // Clear old answer
-}
-
-// Open Functions with Captcha Init
+// Open Functions
 function openInquiry() {
-    // initCaptcha('inquiry');
     document.getElementById('inquiryModal').style.display = 'flex';
     document.getElementById('searchResults').innerHTML = ''; // Clear prev results
     document.getElementById('searchPhone').value = '';
@@ -247,7 +235,16 @@ function openCheckout() {
     if (!isSystemOpen) return alert('很抱歉，本年度訂購已截止。');
     if (cart.length === 0) return alert('請先加入商品到購物車');
 
-    // initCaptcha('checkout'); // Init Captcha
+    const paperSheetInput = document.getElementById('cxPaperSheet');
+    if (paperSheetInput && !paperSheetInput.value) {
+        try {
+            const lastSheet = localStorage.getItem('lastPaperSheet');
+            if (lastSheet) paperSheetInput.value = lastSheet;
+        } catch (err) {
+            console.warn('Unable to read lastPaperSheet:', err);
+        }
+    }
+
     document.getElementById('checkoutModal').classList.add('active');
     toggleCart(false);
 }
@@ -269,27 +266,30 @@ function verifyOrder(e) {
 
     const name = document.getElementById('cxName').value.trim();
     const phoneInput = document.getElementById('cxPhone').value.trim();
-    const customId = document.getElementById('cxCustomId').value.trim();
+    const customId = document.getElementById('cxCustomId').value.trim().toUpperCase();
+    const paperSheetRaw = document.getElementById('cxPaperSheet').value.trim();
+    const paperSheet = Number(paperSheetRaw);
+    const note = document.getElementById('cxNote').value.trim();
 
     if (!customId) return showToast('請填寫訂單編號');
+    if (!paperSheetRaw || !Number.isInteger(paperSheet) || paperSheet < 1) {
+        return showToast('紙本張數請輸入大於 0 的整數');
+    }
     if (!name) return showToast('請填寫訂購人姓名');
 
-    // 2. Phone Validation (Removed)
-    // const cleanPhone = phoneInput.replace(/[\s\-\(\)]/g, '');
-    // if (!/^\d+$/.test(cleanPhone) || cleanPhone.length < 7 || cleanPhone.length > 10) {
-    //     return alert('電話號碼格式錯誤 (請輸入 7-10 碼數字)');
-    // }
-
-    // 3. (Removed Captcha)
-    // 4. (Removed Rate Limit)
-
     // Pass checks
+    const preCustomId = document.getElementById('preCustomId');
+    if (preCustomId) preCustomId.innerText = '#' + customId;
+    const prePaperSheet = document.getElementById('prePaperSheet');
+    if (prePaperSheet) prePaperSheet.innerText = String(paperSheet);
     document.getElementById('preName').innerText = name;
-    document.getElementById('prePhone').innerText = phoneInput;
+    document.getElementById('prePhone').innerText = phoneInput || '未填寫';
+    const preNote = document.getElementById('preNote');
+    if (preNote) preNote.innerText = note || '無';
 
     document.getElementById('preItems').innerHTML = cart.map(item => `
         <div style="display:flex; justify-content:space-between; margin-bottom:5px; font-size:0.9rem;">
-            <span>${item.name} x ${item.quantity}</span>
+            <span>${Store.escapeHtml(item.name)} x ${item.quantity}</span>
             <span>${Store.formatCurrency(item.price * item.quantity)}</span>
         </div>
     `).join('');
@@ -348,7 +348,7 @@ async function searchOrder() {
     }
 
     container.innerHTML = myOrders.map(order => {
-        const itemSummary = order.items.map(i => i.name).join(', ');
+        const itemSummary = (order.items || []).map(i => Store.escapeHtml(i.name)).join(', ');
         const statusMap = {
             'new': '<span style="color:#e67e22;">處理中</span>',
             'processing': '<span style="color:#e67e22;">處理中</span>',
@@ -356,11 +356,13 @@ async function searchOrder() {
             'completed': '<span style="color:#2ecc71;">已完成</span>',
             'cancelled': '<span style="color:#e74c3c;">已取消</span>'
         };
+        const orderKey = Store.escapeHtml(order._docId || order.id);
+        const yearBadge = order.year ? ` (${Store.escapeHtml(order.year)}年)` : '';
 
         return `
-            <div onclick="viewOrderDetails('${order.id}')" style="cursor:pointer; border:1px solid #eee; padding:15px; border-radius:8px; margin-bottom:10px; background:#fafafa; transition: background 0.2s;">
+            <div onclick="viewOrderDetails('${orderKey}')" style="cursor:pointer; border:1px solid #eee; padding:15px; border-radius:8px; margin-bottom:10px; background:#fafafa; transition: background 0.2s;">
                 <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
-                    <strong style="color:#d35400;">#${order.id}</strong>
+                    <strong style="color:#d35400;">#${Store.escapeHtml(order.id)}${yearBadge}</strong>
                     <span>${Store.formatDate(order.createdAt)}</span>
                 </div>
                 <div style="margin-bottom:5px; font-weight:700;">${Store.formatCurrency(order.totalAmount)}</div>
@@ -369,23 +371,17 @@ async function searchOrder() {
                 </div>
                 <div style="text-align:right; font-size:0.9rem; display:flex; justify-content:space-between; align-items:center;">
                     <span style="font-size:0.8rem; color:#999;">(點擊查看詳情)</span>
-                    <span>狀態: <strong>${statusMap[order.status] || order.status}</strong></span>
+                    <span>狀態: <strong>${statusMap[order.status] || Store.escapeHtml(order.status)}</strong></span>
                 </div>
             </div>
         `;
     }).join('');
-
-    // Always refresh CAPTCHA after a search attempt (correct or not) to prevent reuse
-    initCaptcha('inquiry');
 }
 
 function backToEdit() {
     document.getElementById('preOrderModal').style.display = 'none';
     document.getElementById('checkoutModal').classList.add('active');
-    initCaptcha('checkout'); // New question when coming back
 }
-
-let lastOrder = null;
 
 async function finalSubmitOrder() {
     const btn = document.getElementById('btnSubmitOrder');
@@ -400,8 +396,8 @@ async function finalSubmitOrder() {
     const orderData = {
         customId: document.getElementById('cxCustomId').value.trim().toUpperCase(), // Auto uppercase
         paperSheet: Number(document.getElementById('cxPaperSheet').value),
-        name: document.getElementById('cxName').value,
-        phone: document.getElementById('cxPhone').value,
+        name: document.getElementById('cxName').value.trim(),
+        phone: document.getElementById('cxPhone').value.trim(),
         note: document.getElementById('cxNote').value.trim(),
         items: cart,
         totalAmount: cart.reduce((sum, item) => sum + (item.price * item.quantity), 0)
@@ -413,7 +409,11 @@ async function finalSubmitOrder() {
         // Anti-Spam: Set Cooldown (Removed for internal use)
         // localStorage.setItem('lastOrderTime', Date.now());
 
-        lastOrder = newOrder; // Store for valid LINE sharing
+        // Restore modal heading for new order confirmation (in case user previously opened inquiry details)
+        const titleEl = document.querySelector('#confirmationModal h2');
+        if (titleEl) titleEl.innerText = '訂購成功！';
+        const descEl = document.querySelector('#confirmationModal p');
+        if (descEl) descEl.innerText = '感謝您的預訂，我們已收到您的訂單。';
 
         // Show Success Modal
         document.getElementById('confirmOrderId').innerText = '#' + newOrder.id;
@@ -428,7 +428,7 @@ async function finalSubmitOrder() {
 
         document.getElementById('confirmItems').innerHTML = newOrder.items.map(item => `
             <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:0.95rem;">
-                <span>${item.name} x ${item.quantity}</span>
+                <span>${Store.escapeHtml(item.name)} x ${item.quantity}</span>
                 <span>${Store.formatCurrency(item.price * item.quantity)}</span>
             </div>
         `).join('');
@@ -438,11 +438,16 @@ async function finalSubmitOrder() {
         const modal = document.getElementById('confirmationModal');
         if (modal) modal.style.display = 'flex';
 
-        // Clear Cart & Form
+        // Clear Cart & Form (keep paperSheet for consecutive entries on the same paper page)
         cart = [];
         updateCartUI();
         document.getElementById('cxCustomId').value = '';
-        document.getElementById('cxPaperSheet').value = '';
+        document.getElementById('cxPaperSheet').value = String(newOrder.paperSheet);
+        try {
+            localStorage.setItem('lastPaperSheet', String(newOrder.paperSheet));
+        } catch (err) {
+            console.warn('Unable to save lastPaperSheet:', err);
+        }
         document.getElementById('cxName').value = '';
         document.getElementById('cxPhone').value = '';
         document.getElementById('cxNote').value = '';
@@ -450,34 +455,23 @@ async function finalSubmitOrder() {
         // Show Toast
         showToast("訂單已成功送出！");
 
-
-
     } catch (e) {
         console.error("Submit Error:", e);
+        const msg = e && e.message ? String(e.message) : '';
 
-        if (e.message.includes('ORDERING_CLOSED')) {
+        if (msg.includes('ORDER_ID_UNAVAILABLE')) {
+            alert('這個訂單編號可能已經使用過，或目前權限規則拒絕寫入。\n\n請更換一個新的訂單編號再送出；若使用新編號仍失敗，請確認已發布的 Firestore Rules。');
+        } else if (msg.includes('ORDERING_CLOSED')) {
             alert('⛔ 很抱歉，本店暫時停止接單！\n\n系統將為您重新整理頁面。');
             location.reload();
-        } else if (e.message.includes('PRODUCT_SOLD_OUT')) {
-            const pName = e.message.split(': ')[1] || '商品';
+        } else if (msg.includes('PRODUCT_SOLD_OUT')) {
+            const pName = msg.split(': ')[1] || '商品';
             alert(`⚠️ 很抱歉，商品「${pName}」剛剛已售完！\n\n系統將為您重新整理頁面。`);
             location.reload();
-        } else if (e.message.includes('DUPLICATE_ORDER_FOUND')) {
-            alert('⚠️ 系統偵測到您已建立過相同訂單。\n\n如需修改或有任何問題，請直接與我們聯絡，謝謝！');
-            // Do not reload, let them see what they typed? Or reload? 
-            // Usually keeping page is fine so they can check, but alert stops action.
-            if (btn) {
-                btn.disabled = false;
-                btn.innerText = '送出訂單';
-            }
-        } else if (err.message.includes("訂單編號重複")) {
-            alert("⚠️ 此訂單編號已存在，請更換一個編號。");
+        } else if (msg.includes('DUPLICATE_ORDER_FOUND') || msg.includes('訂單編號重複')) {
+            alert('⚠️ 此訂單編號已存在，請更換一個新的訂單編號。');
         } else {
-            alert('訂單送出失敗，請檢查網路後重試。\n錯誤訊息: ' + e.message);
-            if (btn) {
-                btn.disabled = false;
-                btn.innerText = '送出訂單';
-            }
+            alert('訂單送出失敗，請檢查網路後重試。\n錯誤訊息: ' + (msg || '未知錯誤'));
         }
     } finally {
         // Restore button state
@@ -486,15 +480,6 @@ async function finalSubmitOrder() {
             btn.innerText = '確認送出';
         }
     }
-}
-
-function shareToLine() {
-    if (!lastOrder) return;
-
-    const itemsText = lastOrder.items.map(i => `${i.name} x${i.quantity}`).join('\n');
-    const text = `【合誼年菜】訂單確認 🎉\n\n訂單編號: #${lastOrder.id}\n訂購人: ${lastOrder.name}\n電話: ${lastOrder.phone}\n------------------\n${itemsText}\n------------------\n總金額: ${Store.formatCurrency(lastOrder.totalAmount)}\n\n謝謝您的預訂！我們已收到訂單。`;
-
-    window.open(`https://line.me/R/msg/text/?${encodeURIComponent(text)}`, '_blank');
 }
 
 function closeConfirmation() {
@@ -517,13 +502,11 @@ function printOrder() {
 }
 
 // View Order Details (Reuse Confirmation Modal)
-async function viewOrderDetails(orderId) {
+async function viewOrderDetails(orderKey) {
     // Rule Fix: Don't re-fetch all orders (blocked by security rules). Use cache.
-    const order = currentSearchResults.find(o => o.id == orderId || o.id === orderId);
+    const order = currentSearchResults.find(o => (o._docId || o.id) == orderKey || o.id == orderKey);
 
     if (!order) return alert('找不到此訂單');
-
-    lastOrder = order; // Set for sharing
 
     // Reuse Confirmation Modal
     document.getElementById('confirmationModal').style.display = 'flex';
@@ -537,33 +520,18 @@ async function viewOrderDetails(orderId) {
 
     document.getElementById('confirmOrderId').innerText = '#' + order.id;
     document.getElementById('confirmName').innerText = order.name;
+    document.getElementById('confirmPaperSheet').innerText = order.paperSheet ?? '未填寫';
     document.getElementById('confirmTotal').innerText = Store.formatCurrency(order.totalAmount);
 
     // Calculate count
-    const totalQty = order.items.reduce((sum, i) => sum + i.quantity, 0);
+    const totalQty = (order.items || []).reduce((sum, i) => sum + i.quantity, 0);
     const countEl = document.getElementById('confirmTotalCount');
     if (countEl) countEl.innerText = totalQty;
 
-    document.getElementById('confirmItems').innerHTML = order.items.map(item => `
+    document.getElementById('confirmItems').innerHTML = (order.items || []).map(item => `
         <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:0.95rem;">
-            <span>${item.name} x ${item.quantity}</span>
+            <span>${Store.escapeHtml(item.name)} x ${item.quantity}</span>
             <span>${Store.formatCurrency(item.price * item.quantity)}</span>
         </div>
     `).join('');
-}
-
-
-// Notice Modal
-function openNoticeModal() {
-    // Check session storage to avoid annoyance in same session
-    if (!sessionStorage.getItem('hasSeenNotice')) {
-        const modal = document.getElementById('noticeModal');
-        if (modal) modal.style.display = 'flex';
-    }
-}
-
-function closeNoticeModal() {
-    const modal = document.getElementById('noticeModal');
-    if (modal) modal.style.display = 'none';
-    sessionStorage.setItem('hasSeenNotice', 'true');
 }
