@@ -1,0 +1,825 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+
+:root {
+    --primary-red: #8B0000;
+    --primary-gold: #BC9E56;
+    --bg-cream: #FDFBF7;
+    --text-dark: #333333;
+    --white: #FFFFFF;
+    --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.1);
+
+    --status-new-bg: #fee2e2;
+    --status-new-text: #dc2626;
+    --status-completed-bg: #e8f5e9;
+    --status-completed-text: #2e7d32;
+    --status-cancelled-bg: #f3f4f6;
+    --status-cancelled-text: #4b5563;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    touch-action: manipulation;
+    /* Disables double-tap zoom on clickable elements */
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: 'Noto Serif TC', serif;
+    background-color: var(--bg-cream);
+    color: var(--text-dark);
+    line-height: 1.6;
+}
+
+/* Utilities */
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px;
+}
+
+.btn {
+    display: inline-block;
+    padding: 8px 20px;
+    border-radius: 50px;
+    text-decoration: none;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    border: none;
+    font-family: 'Noto Sans TC', sans-serif;
+    white-space: nowrap;
+    font-size: 0.95rem;
+    /* Prevents text from wrapping */
+}
+
+.btn-primary {
+    background-color: var(--primary-red);
+    color: var(--white);
+    border: 1px solid var(--primary-red);
+}
+
+/* Sold Out Styling */
+.dish-card.sold-out {
+    opacity: 0.8;
+    background-color: #f7f7f7;
+    position: relative;
+    border-color: #eee;
+}
+
+.dish-card.sold-out .dish-price {
+    color: #999;
+}
+
+.dish-card.sold-out .dish-title {
+    color: #888;
+}
+
+.btn-primary:hover {
+    background-color: #a00000;
+    transform: translateY(-2px);
+}
+
+.btn-outline {
+    background-color: transparent;
+    color: var(--primary-red);
+    border: 1px solid var(--primary-red);
+}
+
+.btn-outline:hover {
+    background-color: var(--primary-red);
+    color: var(--white);
+}
+
+.hidden {
+    display: none !important;
+}
+
+@media print {
+
+    /* Reset Body Layout */
+    body {
+        display: block !important;
+        background: white !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    /* DEFAULT: Hide all direct children (Sidebar, Main, Modals) */
+    body>* {
+        display: none !important;
+    }
+
+    /* === SCENARIO A: Printing Kitchen Stats === */
+    /* When body has .printing-stats, show Main Content */
+    body.printing-stats .main-content {
+        display: block !important;
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        visibility: visible !important;
+    }
+
+    /* Inside Main Content, only show Stats Section */
+    body.printing-stats .main-content>* {
+        display: none !important;
+    }
+
+    body.printing-stats #statsSection {
+        display: block !important;
+        visibility: visible !important;
+    }
+
+    /* Ensure text color is black */
+    body.printing-stats h3,
+    body.printing-stats p,
+    body.printing-stats th,
+    body.printing-stats td {
+        color: black !important;
+    }
+
+    /* === SCENARIO B: Printing Order Confirmation (Customer) === */
+    /* If NOT stats mode, and #confirmationModal is active (handled by flex logic usually) */
+    /* We force it to show if it's the target, but since we rely on `window.print()` triggered by user when modal is open */
+    body:not(.printing-stats) #confirmationModal {
+        display: flex !important;
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        background: white !important;
+        z-index: 9999 !important;
+        visibility: visible !important;
+    }
+
+    body:not(.printing-stats) #confirmationModal .modal-content {
+        box-shadow: none !important;
+        border: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+    }
+
+    /* Common Hides */
+    button,
+    .btn,
+    .no-print {
+        display: none !important;
+    }
+}
+
+/* Modal */
+.modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 3000;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal.active {
+    display: flex;
+}
+
+.modal-content {
+    background: var(--white);
+    padding: 40px;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 500px;
+    position: relative;
+    animation: fadeIn 0.3s ease;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Form */
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 700;
+    font-family: 'Noto Sans TC', sans-serif;
+}
+
+.form-input,
+.form-textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-family: 'Noto Sans TC', sans-serif;
+}
+
+.form-textarea {
+    height: 100px;
+    resize: vertical;
+}
+
+/* Notification Toast */
+.toast {
+    visibility: hidden;
+    min-width: 250px;
+    background-color: var(--text-dark);
+    color: #fff;
+    text-align: center;
+    border-radius: 4px;
+    padding: 16px;
+    position: fixed;
+    z-index: 5000;
+    left: 50%;
+    bottom: 30px;
+    transform: translateX(-50%);
+    font-family: 'Noto Sans TC', sans-serif;
+}
+
+.toast.show {
+    visibility: visible;
+    animation: fadein 0.5s, fadeout 0.5s 2.5s;
+}
+
+@keyframes fadein {
+    from {
+        bottom: 0;
+        opacity: 0;
+    }
+
+    to {
+        bottom: 30px;
+        opacity: 1;
+    }
+}
+
+@keyframes fadeout {
+    from {
+        bottom: 30px;
+        opacity: 1;
+    }
+
+    to {
+        bottom: 0;
+        opacity: 0;
+    }
+}
+
+/* Mobile Responsiveness */
+#sidebarToggle {
+    display: none;
+}
+
+@media (max-width: 768px) {
+
+    /* Layout */
+    .sidebar {
+        transform: translateX(-100%);
+        width: 250px;
+        z-index: 2000;
+        transition: transform 0.3s ease;
+    }
+
+    .sidebar.active {
+        transform: translateX(0);
+        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .main-content {
+        margin-left: 0;
+        padding: 15px;
+    }
+
+    /* Header */
+    .header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+    }
+
+    .header>div {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    #searchInput {
+        width: 100% !important;
+    }
+
+    /* Stats Grid */
+    .status-grid {
+        grid-template-columns: 1fr;
+    }
+
+    /* Tables */
+    .card {
+        overflow-x: auto;
+    }
+
+    table {
+        min-width: 800px;
+        /* Force horizontal scroll for complex tables */
+    }
+
+    /* Modals */
+    .modal-content {
+        width: 95%;
+        padding: 20px;
+        max-height: 85vh;
+    }
+
+    /* Dashboard Title Area */
+    .page-title-area {
+        display: flex;
+        align-items: center;
+        width: 100%;
+    }
+
+    #sidebarToggle {
+        display: block;
+        margin-right: 15px;
+        font-size: 1.5rem;
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: #333;
+    }
+}
+
+
+/* === Admin Modal Refinement === */
+
+/* Modal Header */
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #eee;
+    padding: 15px 20px;
+    /* Increased padding */
+    position: sticky;
+    top: 0;
+    background-color: #fff;
+    z-index: 100;
+}
+
+/* Specific override for Order Modal to allow full-width header */
+#orderModal .modal-content {
+    padding: 0 !important;
+}
+
+.modal-body {
+    padding: 40px;
+    /* Default Desktop Padding */
+}
+
+/* Info Grid */
+.modal-info-grid {
+    display: grid;
+    grid-template-columns: 80px 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+    font-size: 0.95rem;
+}
+
+.modal-info-label {
+    color: #666;
+    font-weight: 500;
+}
+
+.modal-info-value {
+    color: #333;
+    font-weight: 500;
+    word-break: break-all;
+    /* Critical for wrapping long phone numbers or names */
+}
+
+.modal-note {
+    font-style: italic;
+    color: #666;
+}
+
+/* Items List */
+.modal-items-container {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 15px;
+    max-height: 250px;
+    overflow-y: auto;
+    margin-bottom: 20px;
+    border: 1px solid #e9ecef;
+}
+
+.modal-item-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px dashed #ddd;
+}
+
+.modal-item-row:last-child {
+    border-bottom: none;
+}
+
+.modal-total-section {
+    text-align: right;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--primary-red);
+    margin-bottom: 25px;
+    padding-top: 10px;
+    border-top: 2px solid #eee;
+}
+
+/* Action Buttons Layout */
+.modal-actions-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+/* Left Group: Management (Delete, Edit, Close) */
+.action-group-manage {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Right Group: Status Workflow */
+.action-group-status {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Make buttons uniform width for neatness */
+.modal-actions-container .btn {
+    min-width: 96px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    padding: 8px 4px;
+    /* Reduce side padding since width is fixed */
+}
+
+/* .action-group-edit default */
+.action-group-edit {
+    width: 100%;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+/* Mobile adjustments */
+@media (max-width: 600px) {
+    .modal-actions-container {
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    .action-group-status {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 8px;
+    }
+
+    .action-group-manage {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .action-group-edit {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+
+    .modal-actions-container .btn {
+        padding: 10px 0;
+        text-align: center;
+        justify-content: center;
+        width: 100%;
+    }
+}
+
+/* === Print Styles === */
+@media print {
+    body.printing-stats {
+        background: white;
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        max-width: 100%;
+        overflow: hidden;
+        /* Clip overflow */
+    }
+
+    /* Hide everything by default */
+    body.printing-stats * {
+        visibility: hidden;
+    }
+
+    /* Show Stats Section */
+    body.printing-stats #statsSection,
+    body.printing-stats #statsSection * {
+        visibility: visible;
+    }
+
+    body.printing-stats #statsSection {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 10px !important;
+        /* Reduced padding */
+        background: white;
+        box-sizing: border-box;
+    }
+
+    /* Reset Card Style for Print */
+    body.printing-stats .card {
+        box-shadow: none !important;
+        border: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: none !important;
+        /* Override potential fixed widths */
+    }
+
+    /* Hide Controls in Print */
+    body.printing-stats button,
+    body.printing-stats .btn,
+    body.printing-stats .no-print {
+        display: none !important;
+        visibility: hidden !important;
+    }
+
+    /* Table Constraints */
+    body.printing-stats table {
+        width: 100% !important;
+        max-width: 100% !important;
+        table-layout: fixed !important;
+        /* Strict fixed layout */
+        border-collapse: collapse;
+    }
+
+    body.printing-stats th,
+    body.printing-stats td {
+        word-wrap: break-word;
+        word-break: break-all;
+        /* Force break */
+        white-space: normal !important;
+        /* Prevent nowrap */
+        overflow: hidden;
+    }
+
+    /* Ensure Header doesn't stretch */
+    body.printing-stats .status-card,
+    body.printing-stats div[style*="display:flex"] {
+        display: block !important;
+        /* Flatten flex layouts */
+        width: 100% !important;
+    }
+
+    /* Hide scrollbars */
+    ::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* Progress Stepper */
+.stepper {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 25px;
+    position: relative;
+    padding: 0 10px;
+}
+
+.stepper::before {
+    content: '';
+    position: absolute;
+    top: 15px;
+    left: 20px;
+    right: 20px;
+    height: 3px;
+    background: #eee;
+    z-index: 0;
+}
+
+.step {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    color: #ccc;
+    font-size: 0.85rem;
+    width: 33.33%;
+}
+
+.step-circle {
+    width: 32px;
+    height: 32px;
+    background: #fff;
+    border: 3px solid #eee;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 5px;
+    font-weight: bold;
+    color: #ccc;
+    transition: all 0.3s;
+}
+
+.step.active {
+    color: var(--primary-red);
+}
+
+.step.active .step-circle {
+    border-color: var(--primary-red);
+    background: var(--primary-red);
+    color: white;
+    box-shadow: 0 2px 5px rgba(192, 57, 43, 0.3);
+}
+
+.step.done {
+    color: #27ae60;
+}
+
+.step.done .step-circle {
+    border-color: #27ae60;
+    background: #27ae60;
+    color: white;
+}
+
+/* === Print Styles (Override) === */
+@media print {
+    @page {
+        margin: 0.5cm;
+        size: auto;
+    }
+
+    body.printing-stats {
+        /* Reset Body */
+        background: white !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+
+    /* Hide Everything Else (Layout Removal) */
+    body.printing-stats> :not(.main-content),
+    body.printing-stats .main-content> :not(#statsSection),
+    body.printing-stats .sidebar,
+    body.printing-stats .header,
+    body.printing-stats .modal,
+    body.printing-stats .btn,
+    body.printing-stats button,
+    body.printing-stats .no-print {
+        display: none !important;
+    }
+
+    /* Restore Main Content Wrapper */
+    body.printing-stats .main-content {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        position: static !important;
+        transform: none !important;
+    }
+
+    /* Show & Constraint Stats Section */
+    body.printing-stats #statsSection {
+        display: block !important;
+        visibility: visible !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: white !important;
+        position: static !important;
+        box-shadow: none !important;
+        border: none !important;
+    }
+
+    body.printing-stats #statsSection * {
+        visibility: visible !important;
+    }
+
+    /* Strict Table Constraints */
+    body.printing-stats table {
+        width: 100% !important;
+        table-layout: fixed !important;
+        border-collapse: collapse !important;
+    }
+
+    body.printing-stats th,
+    body.printing-stats td {
+        white-space: normal !important;
+        word-wrap: break-word !important;
+        word-break: break-all !important;
+        overflow: hidden !important;
+        padding: 4px !important;
+        border: 1px solid #ddd !important;
+    }
+
+    /* Flatten All Flex Containers */
+    body.printing-stats div {
+        display: block !important;
+        width: 100% !important;
+    }
+}
+
+/* ... existing code ... */
+
+/* Footer Styling */
+.main-footer {
+    background: #2c3e50;
+    color: white;
+    padding: 40px 20px;
+    text-align: center;
+    margin-top: 50px;
+}
+
+.footer-info {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 1.1rem;
+    max-width: 500px;
+    margin: 0 auto;
+    text-align: left;
+    padding: 0 10px;
+}
+
+.footer-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.footer-icon {
+    flex-shrink: 0;
+    width: 24px;
+    text-align: center;
+    padding-top: 2px;
+    /* Visual tweak for emoji alignment */
+}
+
+.footer-text {
+    line-height: 1.6;
+    flex: 1;
+}
+
+/* Ensure links in footer inherit color or special styling */
+.footer-text p {
+    margin: 0;
+}
+
+/* On very small screens, ensure it doesn't touch edges */
+@media (max-width: 480px) {
+    .footer-info {
+        font-size: 1rem;
+        gap: 15px;
+        width: 100%;
+        max-width: 100%;
+    }
+}

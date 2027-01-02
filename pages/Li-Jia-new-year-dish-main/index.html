@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>合誼年菜</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/icon.png">
+    <link rel="icon" type="image/png" href="assets/icon.png">
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { getFirestore, collection, getDoc, addDoc, setDoc, getDocs, updateDoc, deleteDoc, doc, runTransaction, query, where, limit, Timestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+        import { getAuth } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+
+        // Makes Firebase available globally for store.js
+        window.firebase = { initializeApp, getFirestore, collection, getDoc, addDoc, setDoc, getDocs, updateDoc, deleteDoc, doc, runTransaction, query, where, limit, Timestamp, getAuth };
+        console.log("Firebase module loaded, runTransaction exported:", !!runTransaction);
+    </script>
+
+    <style>
+        /* Page Specific Styles */
+        header {
+            background-color: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            padding: 15px 0;
+        }
+
+        .nav_content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--primary-red);
+            letter-spacing: 2px;
+            border: 2px solid var(--primary-red);
+            padding: 5px 15px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+
+        /* Mobile Header Adjustments */
+        @media (max-width: 480px) {
+            .logo {
+                font-size: 1.4rem;
+                padding: 5px 10px;
+                letter-spacing: 1px;
+            }
+
+            .nav_content {
+                gap: 5px;
+            }
+
+            .cart-icon {
+                font-size: 0.95rem;
+                gap: 4px;
+            }
+        }
+
+        .cart-icon {
+            position: relative;
+            font-size: 1.2rem;
+            cursor: pointer;
+            font-family: 'Noto Sans TC', sans-serif;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cart-count {
+            background-color: var(--primary-gold);
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+
+        .hero {
+            height: 80vh;
+            background: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)), url('hero_bg.png');
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: var(--white);
+            position: relative;
+        }
+
+        .hero-title {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            animation: fadeInDown 1s ease-out;
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .deadline-badge {
+            color: white;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.5);
+            font-weight: bold;
+            background: rgba(192, 57, 43, 0.8);
+            display: inline-flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0 8px;
+            align-items: center;
+            padding: 8px 25px;
+            border-radius: 50px;
+            font-family: 'Noto Sans TC', sans-serif;
+        }
+
+        @media (max-width: 480px) {
+            .deadline-badge {
+                font-size: 1.1rem;
+                padding: 8px 15px;
+                width: 90%;
+                line-height: 1.5;
+                flex-direction: column;
+                gap: 2px;
+            }
+        }
+
+        .menu-section {
+            padding: 80px 0;
+        }
+
+        .section-title {
+            text-align: center;
+            font-size: 2.5rem;
+            color: var(--primary-red);
+            margin-bottom: 60px;
+        }
+
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 40px;
+        }
+
+        .dish-card {
+            background: var(--white);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease;
+            border: 1px solid #eee;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .dish-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background-color: var(--primary-red);
+        }
+
+        .dish-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--primary-gold);
+        }
+
+        .dish-img {
+            height: 250px;
+            background-color: #eee;
+            background-size: cover;
+            background-position: center;
+        }
+
+        .dish-info {
+            padding: 30px 24px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .dish-title {
+            font-size: 1.5rem;
+            margin-bottom: 12px;
+            color: var(--primary-red);
+            font-weight: 700;
+        }
+
+        .dish-desc {
+            font-size: 1rem;
+            color: #555;
+            margin-bottom: 24px;
+            font-family: 'Noto Sans TC';
+            line-height: 1.8;
+            flex-grow: 1;
+        }
+
+        .dish-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: auto;
+            padding-top: 20px;
+        }
+
+        .dish-price {
+            font-size: 1.25rem;
+            color: var(--primary-red);
+            font-weight: 700;
+            font-family: 'Noto Sans TC';
+        }
+
+        /* Cart Panel */
+        .cart-panel {
+            position: fixed;
+            top: 0;
+            right: -400px;
+            width: 380px;
+            height: 100vh;
+            background: var(--white);
+            box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
+            z-index: 2000;
+            transition: right 0.3s ease;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cart-panel.open {
+            right: 0;
+        }
+
+        .cart-items {
+            flex: 1;
+            overflow-y: auto;
+            margin: 20px 0;
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            font-family: 'Noto Sans TC';
+        }
+
+        .cart-controls button {
+            background: #eee;
+            border: none;
+            width: 25px;
+            height: 25px;
+            cursor: pointer;
+        }
+
+        .cart-total {
+            font-size: 1.2rem;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+            font-family: 'Noto Sans TC';
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="container nav_content">
+            <a href="index.html" class="logo" style="text-decoration:none;">合誼年菜</a>
+            <div style="display:flex; gap:15px; align-items:center;">
+                <div class="cart-icon" onclick="openInquiry()">
+                    🔍 查訂單
+                </div>
+                <div class="cart-icon" onclick="toggleCart()">
+                    購物車
+                    <span class="cart-count" id="cartCount">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="container">
+            <h1 class="hero-title">團圓時刻，家傳好味</h1>
+            <div class="deadline-badge">
+                <span>⚠️ 訂購截止：</span>
+                <span id="deadlineTextHero" style="white-space: nowrap; visibility:hidden;"></span>
+            </div>
+            <br>
+            <a href="#menu" class="btn btn-primary">立即預訂</a>
+        </div>
+    </section>
+
+    <section id="menu" class="menu-section">
+        <div class="container">
+            <h2 class="section-title">精選年菜</h2>
+            <div class="menu-grid" id="menuGrid">
+                <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: #666;">
+                    <div style="font-size: 2rem; margin-bottom: 10px;">⏳</div>
+                    <div>菜單讀取中...</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Cart Panel -->
+    <div class="cart-panel" id="cartPanel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>您的選購清單</h3>
+            <span style="cursor:pointer; font-size:1.5rem;" onclick="toggleCart()">×</span>
+        </div>
+        <div class="cart-items" id="cartItems"></div>
+        <div>
+            <div class="cart-total">
+                <span>總計</span>
+                <span id="cartTotal">NT$ 0</span>
+            </div>
+            <button class="btn btn-primary" style="width: 100%; margin-top: 20px;"
+                onclick="openCheckout()">送出訂單</button>
+        </div>
+    </div>
+
+    <!-- Checkout Modal -->
+    <div class="modal" id="checkoutModal">
+        <div class="modal-content">
+            <!-- Stepper: Step 1 -->
+            <div class="stepper">
+                <div class="step active">
+                    <div class="step-circle">1</div>
+                    <div>填寫資料</div>
+                </div>
+                <div class="step">
+                    <div class="step-circle">2</div>
+                    <div>確認訂單</div>
+                </div>
+                <div class="step">
+                    <div class="step-circle">3</div>
+                    <div>完成訂購</div>
+                </div>
+            </div>
+
+            <h2 style="margin-bottom: 20px; color: var(--primary-red);">填寫訂購資訊</h2>
+            <form onsubmit="verifyOrder(event)">
+                <div class="form-group">
+                    <label class="form-label">訂單編號 (必填)</label>
+                    <input type="text" class="form-input" id="cxCustomId" required placeholder="請輸入訂單編號"
+                        autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">紙本張數／頁碼 (必填)</label>
+                    <input type="number" class="form-input" id="cxPaperSheet" required min="1" step="1" inputmode="numeric" placeholder="例如：3">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">訂購人姓名</label>
+                    <input type="text" class="form-input" id="cxName" required placeholder="請輸入姓名" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">聯絡電話 (選填)</label>
+                    <input type="tel" class="form-input" id="cxPhone" placeholder="請輸入電話號碼" autocomplete="off">
+                </div>
+
+                <!-- Honeypot (Checkout) -->
+                <input type="text" name="website_url_check" id="hp_check"
+                    style="opacity:0; position:absolute; top:0; left:0; height:0; width:0; z-index:-1;" tabindex="-1"
+                    autocomplete="off">
+
+                <div class="form-group">
+                    <label class="form-label">備註 (選填)</label>
+                    <input type="text" class="form-input" id="cxNote" placeholder="例如：少油、不加蔥..." autocomplete="off">
+                </div>
+
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" class="btn btn-outline" style="flex: 1;" onclick="closeCheckout()">取消</button>
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">送出訂單</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Inquiry Modal -->
+    <div class="modal" id="inquiryModal">
+        <div class="modal-content">
+            <h2 style="margin-bottom: 20px; color: var(--primary-red);">訂單查詢</h2>
+            <div class="form-group">
+                <label class="form-label">請輸入預訂時的手機號碼</label>
+                <div style="margin-bottom:10px;">
+                    <input type="tel" class="form-input" id="searchPhone" placeholder="輸入電話號碼 (無需符號)"
+                        onkeydown="if(event.key === 'Enter') searchOrder()" autocomplete="off">
+                </div>
+
+                <!-- Honeypot (Inquiry) -->
+                <input type="text" name="website_url_inq" id="hp_inq"
+                    style="opacity:0; position:absolute; top:0; left:0; height:0; width:0; z-index:-1;" tabindex="-1"
+                    autocomplete="off">
+
+                <button class="btn btn-primary" style="width:100%;" onclick="searchOrder()">查詢訂單</button>
+            </div>
+
+            <div id="searchResults" style="margin-top:20px; max-height:300px; overflow-y:auto;">
+                <!-- Results -->
+            </div>
+
+            <div style="margin-top:20px; text-align:right;">
+                <button class="btn btn-outline" onclick="closeInquiry()">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quantity Selection Modal -->
+    <div class="modal" id="qtyModal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:2200; align-items:center; justify-content:center;">
+        <div class="modal-content"
+            style="background:white; width:85%; max-width:320px; padding:25px; border-radius:12px; text-align:center;">
+            <h3 id="qtyModalTitle" style="margin-bottom:15px; color:#333;"></h3>
+            <p id="qtyModalPrice" style="color:var(--primary-red); font-weight:bold; margin-bottom:20px;"></p>
+
+            <div style="display:flex; justify-content:center; align-items:center; gap:15px; margin-bottom:25px;">
+                <button onclick="adjustModalQty(-1)"
+                    style="width:40px; height:40px; border-radius:50%; border:1px solid #ddd; background:white; font-size:1.2rem;">-</button>
+                <span id="qtyModalValue" style="font-size:1.5rem; font-weight:bold; width:50px;">1</span>
+                <button onclick="adjustModalQty(1)"
+                    style="width:40px; height:40px; border-radius:50%; border:1px solid #ddd; background:white; font-size:1.2rem;">+</button>
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-outline" style="flex:1;" onclick="closeQtyModal()">取消</button>
+                <button class="btn btn-primary" style="flex:1;" onclick="confirmAddToCart()">確定加入</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pre-Order Verification Modal -->
+    <div class="modal" id="preOrderModal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:2500; align-items:center; justify-content:center;">
+        <div class="modal-content"
+            style="background:white; width:90%; max-width:500px; padding:30px; border-radius:12px; position:relative; max-height:90vh; overflow-y:auto;">
+
+            <!-- Stepper: Step 2 -->
+            <div class="stepper">
+                <div class="step done">
+                    <div class="step-circle">✓</div>
+                    <div>填寫資料</div>
+                </div>
+                <div class="step active">
+                    <div class="step-circle">2</div>
+                    <div>確認訂單</div>
+                </div>
+                <div class="step">
+                    <div class="step-circle">3</div>
+                    <div>完成訂購</div>
+                </div>
+            </div>
+
+            <h2
+                style="margin-bottom: 20px; color: var(--primary-red); border-bottom: 2px solid #eee; padding-bottom: 10px;">
+                請確認訂購資訊</h2>
+
+            <div style="margin-bottom: 20px;">
+                <h4 style="color:#666; margin-bottom:10px;">訂購人資料</h4>
+                <div class="detail-row" style="display:flex; margin-bottom:5px;">
+                    <strong style="width:80px;">姓名:</strong>
+                    <span id="preName"></span>
+                </div>
+                <div class="detail-row" style="display:flex; margin-bottom:5px;">
+                    <strong style="width:80px;">電話:</strong>
+                    <span id="prePhone"></span>
+                </div>
+                <div class="detail-row" style="display:flex; margin-bottom:5px;">
+                    <strong style="width:80px;">付款方式:</strong>
+                    <span style="color:var(--primary-red); font-weight:bold;">現場付款</span>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <h4 style="color:#666; margin-bottom:10px;">餐點內容</h4>
+                <div id="preItems" style="background:#f9f9f9; padding:15px; border-radius:8px;"></div>
+                <div style="text-align:right; font-size:1.0rem; font-weight:500; color:#666; margin-top:10px;">
+                    總件數: <span id="preTotalCount"></span>
+                </div>
+                <div style="text-align:right; font-size:1.2rem; font-weight:700; color:#d35400; margin-top:5px;">
+                    總計: <span id="preTotal"></span>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <button type="button" class="btn btn-outline" style="flex: 1;" onclick="backToEdit()">返回修改</button>
+                <button type="button" class="btn btn-primary" style="flex: 1;" id="btnSubmitOrder"
+                    onclick="finalSubmitOrder()">確認送出</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Order Confirmation Modal -->
+    <div class="modal" id="confirmationModal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:3000; align-items:center; justify-content:center;">
+        <div class="modal-content"
+            style="background:white; width:90%; max-width:500px; padding:30px; border-radius:12px; position:relative; max-height:90vh; overflow-y:auto;">
+
+            <!-- Stepper: Step 3 -->
+            <div class="stepper">
+                <div class="step done">
+                    <div class="step-circle">✓</div>
+                    <div>填寫資料</div>
+                </div>
+                <div class="step done">
+                    <div class="step-circle">✓</div>
+                    <div>確認訂單</div>
+                </div>
+                <div class="step active">
+                    <div class="step-circle">3</div>
+                    <div>完成訂購</div>
+                </div>
+            </div>
+
+            <div style="text-align:center; margin-bottom:20px;">
+                <div style="font-size:3rem; margin-bottom:10px;">🎉</div>
+                <h2 style="color:#d35400; font-size:1.8rem;">訂購成功！</h2>
+                <p style="color:#666;">感謝您的預訂，我們已收到您的訂單。</p>
+            </div>
+
+            <div
+                style="background:#fff8e1; padding:15px; border-radius:8px; border:1px solid #ffe0b2; margin-bottom:20px; text-align:center;">
+                <span style="display:block; font-size:0.9rem; color:#d35400; margin-bottom:5px;">訂單編號</span>
+                <span id="confirmOrderId" style="font-size:2rem; font-weight:700; color:#bf360c;">#</span>
+            </div>
+
+            <div class="detail-row"
+                style="display:flex; margin-bottom:10px; border-bottom:1px solid #eee; padding-bottom:10px;">
+                <strong style="width:80px;">訂購人:</strong>
+                <span id="confirmName"></span>
+            </div>
+            <div class="detail-row" style="display:flex; margin-bottom:10px; border-bottom:1px solid #eee; padding-bottom:10px;">
+                <strong style="width:100px;">紙本張數</strong>
+                <span id="confirmPaperSheet"></span>
+            </div>
+            <div class="detail-row"
+                style="display:flex; margin-bottom:10px; border-bottom:1px solid #eee; padding-bottom:10px;">
+                <strong style="width:80px;">付款方式:</strong>
+                <span style="color:#d35400; font-weight:bold;">現場付款</span>
+            </div>
+
+            <h4 style="margin:20px 0 10px 0; border-bottom:2px solid #eee; padding-bottom:5px;">訂購明細</h4>
+            <div id="confirmItems" style="background:#f9f9f9; padding:15px; border-radius:8px; margin-bottom:20px;">
+                <!-- Items injected here -->
+            </div>
+
+            <div style="text-align:right; font-size:1.5rem; font-weight:700; color:#d35400; margin-bottom:30px;">
+                <div style="font-size:1rem; color:#666; margin-bottom:5px;">總件數: <span id="confirmTotalCount">0</span> 件
+                </div>
+                總金額: <span id="confirmTotal"></span>
+            </div>
+
+            <div
+                style="background:#f8f9fa; padding:15px; border-radius:8px; border:1px dashed #ccc; margin-bottom:20px; text-align:left;">
+                <h4 style="margin-bottom:10px; color:#2c3e50;">📍 取餐資訊</h4>
+                <p style="margin-bottom:5px;"><strong>地點：</strong>雲林縣古坑鄉西平村新生路7號</p>
+                <p style="margin-bottom:5px;"><strong>時間：</strong><span style="color:#e74c3c; font-weight:bold;">除夕
+                        11:00 - 14:00</span></p>
+                <p style="margin-bottom:0px;"><strong>聯絡電話：</strong>0937263952 / (05)5821600</p>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-bottom:10px;">
+                <button onclick="shareToLine()" class="btn"
+                    style="flex:1; padding:12px; font-size:1rem; background:#06c755; color:white; border:none;">儲存訂單到
+                    LINE</button>
+                <button onclick="printOrder()" class="btn btn-outline"
+                    style="flex:1; padding:12px; font-size:1rem; border-color:#d35400; color:#d35400;">🖨️ 列印 /
+                    存檔</button>
+            </div>
+            <button onclick="closeConfirmation()" class="btn btn-primary"
+                style="width:100%; padding:15px; font-size:1.1rem;">關閉視窗</button>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="main-footer">
+        <div class="container">
+            <h3 style="margin-bottom:20px;">合誼年菜</h3>
+            <div class="footer-info">
+                <div class="footer-row">
+                    <div class="footer-icon">📍</div>
+                    <div class="footer-text">
+                        <strong>取餐地點：</strong>
+                        <a href="https://www.google.com/maps/search/?api=1&query=雲林縣古坑鄉西平村新生路7號" target="_blank"
+                            style="color:#f1c40f; text-decoration:none;">雲林縣古坑鄉西平村新生路7號 (點擊導航)</a>
+                    </div>
+                </div>
+                <div class="footer-row">
+                    <div class="footer-icon">📞</div>
+                    <div class="footer-text">
+                        <strong>聯絡電話：</strong>
+                        <a href="tel:0937263952" style="color:white; text-decoration:none;">0937263952</a> /
+                        <a href="tel:055821600" style="color:white; text-decoration:none;">(05)5821600</a>
+                    </div>
+                </div>
+                <div class="footer-row">
+                    <div class="footer-icon">⏰</div>
+                    <div class="footer-text">
+                        <strong>取餐時間：</strong>
+                        <span style="color:#e74c3c; font-weight:bold;">除夕 11:00 - 14:00</span>
+                    </div>
+                </div>
+                <div class="footer-row">
+                    <div class="footer-icon">📅</div>
+                    <div class="footer-text">
+                        <strong>訂購截止：</strong>
+                        <span id="deadlineTextFooter" style="font-weight:bold; color:#f39c12; visibility:hidden;"></span>
+                    </div>
+                </div>
+            </div>
+            <p style="margin-top:30px; font-size:0.9rem; color:#95a5a6;">&copy; 2025 合誼年菜. All rights reserved. (System
+                v1.8)</p>
+        </div>
+    </footer>
+
+    <div id="toast" class="toast">訂單已成功送出！</div>
+
+    <script src="assets/store.js?v=10"></script>
+    <script src="assets/app.js?v=11"></script>
+</body>
+
+</html>
